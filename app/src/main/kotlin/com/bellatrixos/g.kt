@@ -69,7 +69,7 @@ class g(@JvmField val v: MainActivity, @JvmField val u: Int) : Consumer<Any?> {
                             textView2.text = act.getString(R.string.st_menu_app_settings)
                             textView3.text = startMenuItem.b()
                             val iconEngineB = IconEngine.b(act)
-                            iconEngineB.c(startMenuItem.c().orEmpty(), com.bellatrixos.startmenu.g(imageView))
+                            iconEngineB.c(startMenuItem.c().orEmpty(), com.bellatrixos.startmenu.StartMenuIconCallback(imageView))
                         }
                         textView.setCompoundDrawablesWithIntrinsicBounds(SearchApp.c, null, null, null)
                         textView2.setCompoundDrawablesWithIntrinsicBounds(SearchApp.f4769d, null, null, null)

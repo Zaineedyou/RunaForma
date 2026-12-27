@@ -63,7 +63,7 @@ class OpenBridge(
     /** The shims; /usr/local/bin precedes /usr/bin, so xdg-open wins over xdg-utils if that's installed. */
     fun managed(): List<Managed> {
         val bin = File(proot.rootfs, "usr/local/bin")
-        return listOf(
+        val shims = listOf(
             Managed.text(File(bin, "xdg-open"), Policy.Owned, executable = true) {
                 """
                 #!/bin/sh
@@ -104,6 +104,17 @@ class OpenBridge(
                 """.trimIndent() + "\n"
             },
         )
+        val aliases =
+            listOf(FILES_COMMAND, VOICE_COMMAND, EDIT_COMMAND).flatMap { old ->
+                val new = old.replaceFirst("bellatrix", "runaforma")
+                val real = shims.first { it.file.name == old }
+                listOf(
+                    Managed(File(bin, new), real.policy, real.executable, real.content),
+                    Managed.text(File(bin, old), Policy.Owned, executable = true) { "#!/bin/sh\nexec $new \"\$@\"\n" },
+                )
+            }
+        val renamed = aliases.map { it.file }.toSet()
+        return shims.filterNot { it.file in renamed } + aliases
     }
 
     private companion object {

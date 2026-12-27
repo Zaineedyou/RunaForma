@@ -77,10 +77,13 @@ class PhoneBridge(
     fun managed(): List<Managed> {
         val bin = File(proot.rootfs, "usr/local/bin")
         return listOf(
-            Managed.asset(context, SCRIPT, File(bin, COMMAND), Policy.Owned, executable = true),
+            Managed.asset(context, SCRIPT, File(bin, NEW_COMMAND), Policy.Owned, executable = true),
+            Managed.text(File(bin, COMMAND), Policy.Owned, executable = true) {
+                "#!/bin/sh\nexec $NEW_COMMAND \"\$@\"\n"
+            },
             // Agents told about `phone` in 0.20, and AGENTS.md files edited since, still call it that.
             Managed.text(File(bin, OLD_COMMAND), Policy.Owned, executable = true) {
-                "#!/bin/sh\n# bellatrix: phone was the name of bellatrix until 0.20\nexec $COMMAND \"$@\"\n"
+                "#!/bin/sh\n# phone was the name of this command until 0.20\nexec $NEW_COMMAND \"\$@\"\n"
             },
         )
     }
@@ -411,6 +414,7 @@ class PhoneBridge(
 
     private companion object {
         const val COMMAND = "bellatrix"
+        const val NEW_COMMAND = "runaforma"
         const val OLD_COMMAND = "phone"
         const val SCRIPT = "$COMMAND.sh"
         /** What this launcher's `bellatrix` answers, for `bellatrix version`. */

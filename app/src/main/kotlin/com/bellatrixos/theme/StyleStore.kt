@@ -114,7 +114,7 @@ class StyleStore(
         const val ERRORS = "errors.txt"
 
         /** Where Linux sees [FILE] and the rest, relative to the guest home. */
-        const val GUEST_DIR = ".config/bellatrix/style"
+        const val GUEST_DIR = ".config/runaforma/style"
 
         /**
          * Launchers before style.toml kept these in SharedPreferences, under the

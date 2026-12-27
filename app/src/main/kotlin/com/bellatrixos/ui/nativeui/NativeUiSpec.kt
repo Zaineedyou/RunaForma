@@ -11,7 +11,7 @@ object NativeUiSpec {
     const val FILE = "look.toml"
     const val ERRORS = "errors.txt"
     const val README = "README.md"
-    const val GUEST_DIR = ".config/bellatrix/native-ui"
+    const val GUEST_DIR = ".config/runaforma/native-ui"
 
     /** Bump when a rule or property changes meaning. Old files still read; they get a warning, not a rewrite. */
     const val VERSION = 1

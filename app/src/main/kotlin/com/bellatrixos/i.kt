@@ -114,7 +114,7 @@ class i(@JvmField val u: Int, @JvmField val v: Any?) : View.OnClickListener {
                         act.getString(R.string.st_menu_apps_order_desc)
                     )
                 )
-                uIContextMenu.c = com.bellatrixos.startmenu.a(MainActivityBridge.asIn(mainActivity8), 1)
+                uIContextMenu.c = com.bellatrixos.startmenu.AppListMenu(MainActivityBridge.asIn(mainActivity8), 1)
                 uIContextMenu.a(R.style.AnimationDialogFadeDown)
                 uIContextMenu.g(imageView, act.resources.getDimensionPixelSize(R.dimen.ui_6dp))
             }
@@ -162,7 +162,7 @@ class i(@JvmField val u: Int, @JvmField val v: Any?) : View.OnClickListener {
                     }
                     arrayList2.add(UIMenuItem(0, R.id.action_list_work, i6, string2))
                 }
-                uIContextMenu2.c = com.bellatrixos.startmenu.a(MainActivityBridge.asIn(mainActivity10), 0)
+                uIContextMenu2.c = com.bellatrixos.startmenu.AppListMenu(MainActivityBridge.asIn(mainActivity10), 0)
                 uIContextMenu2.a(R.style.AnimationDialogFadeDown)
                 uIContextMenu2.g(textView, act.resources.getDimensionPixelSize(R.dimen.ui_6dp))
             }

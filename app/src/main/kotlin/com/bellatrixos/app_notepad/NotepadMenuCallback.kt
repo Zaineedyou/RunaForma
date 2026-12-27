@@ -7,7 +7,7 @@ import com.bellatrixos.searchapp.OnFilterCompleteListener
 import com.bellatrixos.searchapp.SearchItem
 
 /** Callback menu dan hasil pencarian notepad. */
-class a(
+class NotepadMenuCallback(
     @JvmField val v: Consumer<Any?>,
     @JvmField val u: Int
 ) : UIContextMenu.OnMenuItemClickListener, OnFilterCompleteListener {

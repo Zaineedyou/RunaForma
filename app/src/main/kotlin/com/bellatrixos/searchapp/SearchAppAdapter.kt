@@ -14,7 +14,7 @@ import com.bellatrixos.app_settings.searchbar.SuggestionItem
 import com.bellatrixos.app_settings.searchbar.SuggestionItems
 import com.bellatrixos.context_menu.OnItemClickListener
 import com.bellatrixos.startmenu.StartMenuItem
-import com.bellatrixos.startmenu.g
+import com.bellatrixos.startmenu.StartMenuIconCallback
 import com.bellatrixos.windows.icons.IconEngine
 
 /** Adapter hasil pencarian aplikasi dan saran pengaturan. */
@@ -147,7 +147,7 @@ class SearchAppAdapter(@JvmField val z: Context, list: List<*>) :
     /** Ikat aplikasi ke holder, termasuk ikon dan aksi klik. */
     fun A(holder: AppBaseHolder, item: StartMenuItem) {
         holder.u.text = item.b()
-        IconEngine.b(z).c(item.c().orEmpty(), g(holder.v))
+        IconEngine.b(z).c(item.c().orEmpty(), StartMenuIconCallback(holder.v))
         holder.itemView.setOnClickListener { F?.a(item) }
     }
 

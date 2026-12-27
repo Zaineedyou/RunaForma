@@ -70,7 +70,7 @@ class c(@JvmField val v: MainActivity, @JvmField val u: Int) : Runnable {
                     )
                 )
                 uIContextMenu.c =
-                    com.bellatrixos.startmenu.a(MainActivityBridge.asIn(act), 2)
+                    com.bellatrixos.startmenu.AppListMenu(MainActivityBridge.asIn(act), 2)
                 uIContextMenu.setOnDismissListener(com.bellatrixos.desktop.b(view, 0))
                 uIContextMenu.a(0)
                 uIContextMenu.f(view)

@@ -6,7 +6,7 @@ import com.bellatrixos.windows.Window
 import com.bellatrixos.windows.WindowSize
 
 /** Fokus dan perubahan ukuran jendela notepad. */
-class d(
+class NotepadWindowEvents(
     @JvmField val a: UINotepad,
     @JvmField val b: View
 ) : Window.OnResizeStateChangeListener, FloatingLayout.OnAppFocusListener {

@@ -125,7 +125,7 @@ class UINotepad : UIFragment(), BackPressHandler {
                             if (path != null) {
                                 v0 = File(path)
                                 y0.isSaveEnabled = false
-                                q0(f(this@UINotepad, 0))
+                                q0(NotepadEditorTasks(this@UINotepad, 0))
                             }
                         }
                         T0 -> {
@@ -139,7 +139,7 @@ class UINotepad : UIFragment(), BackPressHandler {
                         path != null -> {
                             v0 = File(path)
                             y0.isSaveEnabled = false
-                            q0(f(this@UINotepad, 0))
+                            q0(NotepadEditorTasks(this@UINotepad, 0))
                         }
                     }
                 } else {
@@ -172,13 +172,13 @@ class UINotepad : UIFragment(), BackPressHandler {
             }
         })
 
-        val resizeStateListener = d(this, view)
+        val resizeStateListener = NotepadWindowEvents(this, view)
         F0.f4870e = resizeStateListener
 
         // Java: switch case 0 - File menu.
         C0.setOnClickListener {
             val context = u0
-            val consumer = e(0, this@UINotepad)
+            val consumer = NotepadMenuActions(0, this@UINotepad)
             val menu = A0.l0() as? UIContextMenu ?: return@setOnClickListener
             val items = menu.f4745d
             items.clear()
@@ -197,7 +197,7 @@ class UINotepad : UIFragment(), BackPressHandler {
         // Java: switch case 1 - Edit menu.
         D0.setOnClickListener {
             val context = u0
-            val consumer = e(2, this@UINotepad)
+            val consumer = NotepadMenuActions(2, this@UINotepad)
             val menu = A0.l0() as? UIContextMenu ?: return@setOnClickListener
             val items = menu.f4745d
             items.clear()
@@ -230,7 +230,7 @@ class UINotepad : UIFragment(), BackPressHandler {
         // Java: default - minimize button.
         x0.setMinimizeBtnListener { A0.A(tag ?: "") }
 
-        z0.setOnFocusListener(d(this, view))
+        z0.setOnFocusListener(NotepadWindowEvents(this, view))
         WindowSize.d(view, z0, F0)
         WindowSize.f(z0, x0, 2)
         WindowSize.b(view, z0)
@@ -315,7 +315,7 @@ class UINotepad : UIFragment(), BackPressHandler {
             return
         }
         val context = u0
-        val consumer = e(1, this)
+        val consumer = NotepadMenuActions(1, this)
         val dialog = UIDialog(
             context,
             context.getString(R.string.app_notepad_title),
@@ -333,7 +333,7 @@ class UINotepad : UIFragment(), BackPressHandler {
     fun q0(runnable: Runnable?) {
         if (N0 || M0) return
         N0 = true
-        AppExecutors.b().execute(i(this, 1, runnable))
+        AppExecutors.b().execute(NotepadFileTask(this, 1, runnable))
     }
 
     /** Java: s0(Runnable) - run after the current load has finished. */
@@ -342,7 +342,7 @@ class UINotepad : UIFragment(), BackPressHandler {
         if (M0) {
             t0(runnable)
         } else {
-            q0(i(this, 0, runnable))
+            q0(NotepadFileTask(this, 0, runnable))
         }
     }
 
@@ -355,7 +355,7 @@ class UINotepad : UIFragment(), BackPressHandler {
         }
         if (P0) {
             if (M0) {
-                AppExecutors.d().execute(i(this, 3, runnable))
+                AppExecutors.d().execute(NotepadFileTask(this, 3, runnable))
                 return
             }
             if (v0.length() <= 10485760L) {
@@ -364,7 +364,7 @@ class UINotepad : UIFragment(), BackPressHandler {
             }
             val size = formatFileSize(v0.length())
             val context = u0
-            val action = i(this, 2, runnable)
+            val action = NotepadFileTask(this, 2, runnable)
             val dialog = UIDialog(
                 context,
                 context.getString(R.string.app_notepad_warning_file_lg),

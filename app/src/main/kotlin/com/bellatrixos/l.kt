@@ -132,12 +132,12 @@ class l(@JvmField val v: Any, @JvmField val u: Int) : Runnable {
                         com.bellatrixos.app_settings.adapters.a(mainActivity3, 3, imageButton)
                     )
                 }
-                relativeLayout.setOnGenericMotionListener(com.bellatrixos.startmenu.f())
+                relativeLayout.setOnGenericMotionListener(com.bellatrixos.startmenu.StartMenuWheelListener())
                 val imageView2: ImageView = mainActivity.S0?.f4791d ?: return
                 val startMenuBG = StartMenuBG()
                 startMenuBG.f4800a = false
                 StartMenu.f4780e = startMenuBG
-                startMenuBG.b = com.bellatrixos.startmenu.g(imageView2)
+                startMenuBG.b = com.bellatrixos.startmenu.StartMenuIconCallback(imageView2)
                 val mainActivity4: MainActivity = mainActivity.W ?: mainActivity
                 if (SharedPrefs.f4755a?.getBoolean("is_policy_read", false) != true) {
                     Handler().postDelayed(com.bellatrixos.windows.dialogs.d(0, mainActivity4), 60L)

@@ -8,7 +8,7 @@ import com.bellatrixos.App
 import com.bellatrixos.R
 import com.bellatrixos.app_explorer.files.FileAdapter
 import com.bellatrixos.app_settings.fragments.DialogInterfaceOnClickListenerC0055d
-import com.bellatrixos.app_notepad.b
+import com.bellatrixos.app_notepad.NotepadDialogClick
 import com.bellatrixos.context_menu.UIContextMenu
 import com.bellatrixos.context_menu.UIMenuItem
 import com.bellatrixos.desktop.DesktopAdapter
@@ -227,7 +227,7 @@ class d : DriveAdapter.OnItemClickListener, UIContextMenu.OnMenuItemClickListene
                 val listener = DialogInterfaceOnClickListenerC0055d(mainActivityIn, 2, str)
                 val dialog = UIDialog(context, title, context.getString(R.string.dialog_app_uninstaller_subtitle))
                 dialog.z = context.getString(R.string.context_menu_uninstall)
-                dialog.C = b(1, listener)
+                dialog.C = NotepadDialogClick(1, listener)
                 dialog.A = context.getString(R.string.dialog_actions_cancel)
                 dialog.setCanceledOnTouchOutside(true)
                 dialog.show()

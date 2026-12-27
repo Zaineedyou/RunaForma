@@ -927,7 +927,7 @@ class MainActivity : AppCompatActivity(), MainActivityIn, OnVolumeChangeListener
                 UIBlurImage.f4886a = null
             }
             imageView?.let { iv ->
-                iv.animate().alpha(0.0f).setDuration(1000L).withEndAction(com.bellatrixos.startmenu.d(iv, 1)).start()
+                iv.animate().alpha(0.0f).setDuration(1000L).withEndAction(com.bellatrixos.startmenu.StartMenuIconUpdate(iv, 1)).start()
             }
             val uIFragment = Windows.f4882e
             uIFragment?.i0(false)
@@ -1864,7 +1864,7 @@ class MainActivity : AppCompatActivity(), MainActivityIn, OnVolumeChangeListener
                 searchAppAdapter.E = com.bellatrixos.searchapp.c(0, e(this)) as? com.bellatrixos.context_menu.OnItemClickListener<Any>
             } catch (_: Throwable) {}
             try {
-                searchAppAdapter.D = com.bellatrixos.app_notepad.a(g(this, 0), 2) as? com.bellatrixos.searchapp.OnFilterCompleteListener
+                searchAppAdapter.D = com.bellatrixos.app_notepad.NotepadMenuCallback(g(this, 0), 2) as? com.bellatrixos.searchapp.OnFilterCompleteListener
             } catch (_: Throwable) {}
 
             try {

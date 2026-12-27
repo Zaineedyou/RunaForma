@@ -8,7 +8,7 @@ import com.bellatrixos.interfaces.MainActivityIn
 import com.bellatrixos.variables.Global
 
 /** Menu konteks daftar aplikasi Start Menu. */
-class a(mainActivityIn: MainActivityIn, i2: Int) : UIContextMenu.OnMenuItemClickListener {
+class AppListMenu(mainActivityIn: MainActivityIn, i2: Int) : UIContextMenu.OnMenuItemClickListener {
     @JvmField val u: Int = i2
     @JvmField val v: MainActivityIn = mainActivityIn
 

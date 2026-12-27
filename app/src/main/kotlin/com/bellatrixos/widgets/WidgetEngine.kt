@@ -1186,7 +1186,7 @@ class WidgetEngine(
         private const val AGENT_PREFIX = "agent-"
 
         /** The widgets dir, relative to the guest home. */
-        const val GUEST_DIR = ".config/bellatrix/widgets"
+        const val GUEST_DIR = ".config/runaforma/widgets"
 
         private const val AGENT_POINTER =
             "# runaforma\n\nThis Void Linux system runs inside an Android launcher, RunaForma; its source is at " +

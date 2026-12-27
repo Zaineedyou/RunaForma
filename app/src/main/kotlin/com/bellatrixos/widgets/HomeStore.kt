@@ -410,7 +410,7 @@ class HomeStore(
         const val ERRORS = "errors.txt"
 
         /** Where Linux sees [FILE], relative to the guest home. */
-        const val GUEST_DIR = ".config/bellatrix/home"
+        const val GUEST_DIR = ".config/runaforma/home"
 
         private const val WRITTEN = "home_layout_written"
         private const val MISSING = " isn't in widgets/; left out"

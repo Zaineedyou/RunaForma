@@ -47,7 +47,7 @@ class Proot(
      */
     private val linkStore = File(rootfs, "var/lib/proot/l2s")
     val applications = File(home, ".local/share/applications")
-    val launcherConfig = File(home, ".config/bellatrix")
+    val launcherConfig = File(home, CONFIG_DIR)
 
     /** A listable stand-in for /sys. */
     private val sysDir = File(filesDir, "sys")
@@ -93,13 +93,13 @@ class Proot(
     /** Guest-visible copies of the launcher's data, at RunaForma's exact paths. */
     private val dataBinds =
         listOf(
-            GUEST_HOME + "/.config/bellatrix/widgets" to File(filesDir, "widgets"),
-            GUEST_HOME + "/.config/bellatrix/style" to File(filesDir, "style"),
-            GUEST_HOME + "/.config/bellatrix/native-ui" to File(filesDir, "native-ui"),
-            GUEST_HOME + "/.config/bellatrix/home" to File(filesDir, "home"),
-            GUEST_HOME + "/.config/bellatrix/taskbar" to File(filesDir, "taskbar"),
-            GUEST_HOME + "/.config/bellatrix/themes" to File(filesDir, "themes"),
-            GUEST_HOME + "/.config/bellatrix/backgrounds" to File(filesDir, "backgrounds"),
+            GUEST_HOME + "/$CONFIG_DIR/widgets" to File(filesDir, "widgets"),
+            GUEST_HOME + "/$CONFIG_DIR/style" to File(filesDir, "style"),
+            GUEST_HOME + "/$CONFIG_DIR/native-ui" to File(filesDir, "native-ui"),
+            GUEST_HOME + "/$CONFIG_DIR/home" to File(filesDir, "home"),
+            GUEST_HOME + "/$CONFIG_DIR/taskbar" to File(filesDir, "taskbar"),
+            GUEST_HOME + "/$CONFIG_DIR/themes" to File(filesDir, "themes"),
+            GUEST_HOME + "/$CONFIG_DIR/backgrounds" to File(filesDir, "backgrounds"),
             GUEST_HOME + "/.local/share/bellatrix/themes" to File(filesDir, "bellatrix-themes"),
         )
 
@@ -175,6 +175,10 @@ class Proot(
         discardTmp()
         deleteTree(runtimeDir)
         runtimeDir.mkdirs()
+        // Before the mount points below are created under the new folder.
+        if (rootfs.isDirectory) {
+            runCatching { migrateLauncherConfig(home) }.onFailure { Log.w("proot", "can't move the config folder", it) }
+        }
         // proot skips a bind whose host directory is missing; empty mount points also make
         // the bound directories show up in listings of their parents inside the guest.
         for ((guest, host) in dataBinds) {

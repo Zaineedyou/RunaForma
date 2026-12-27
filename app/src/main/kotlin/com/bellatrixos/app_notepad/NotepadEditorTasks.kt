@@ -7,7 +7,7 @@ import android.widget.Toast
 import com.bellatrixos.R
 
 /** Tugas inisialisasi editor dan aksi tunda notepad. */
-class f(
+class NotepadEditorTasks(
     @JvmField val v: UINotepad,
     @JvmField val u: Int
 ) : Runnable {

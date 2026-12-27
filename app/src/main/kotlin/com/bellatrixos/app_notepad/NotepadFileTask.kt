@@ -12,7 +12,7 @@ import java.io.OutputStreamWriter
 import java.nio.charset.StandardCharsets
 
 /** Tugas baca/tulis file teks notepad secara bertahap. */
-class i(
+class NotepadFileTask(
     @JvmField val v: Any?,
     @JvmField val u: Int,
     @JvmField val w: Any?
@@ -58,7 +58,7 @@ class i(
                     if (line == null) {
                         note.M0 = true
                         note.I0.close()
-                        AppExecutors.c().post(f(note, 4))
+                        AppExecutors.c().post(NotepadEditorTasks(note, 4))
                     } else if (line.length > 8192) {
                         note.L0 = line
                         note.K0 = 0
@@ -74,7 +74,7 @@ class i(
             postChunk(note, builder.toString(), callback)
         } catch (_: java.io.IOException) {
             note.N0 = false
-            if (!note.S0) AppExecutors.c().post(f(note, 5))
+            if (!note.S0) AppExecutors.c().post(NotepadEditorTasks(note, 5))
         } catch (_: InterruptedException) {
             note.N0 = false
         }

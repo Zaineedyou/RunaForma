@@ -13,7 +13,7 @@ import com.bellatrixos.R
 import com.bellatrixos.context_menu.ContextMenuManager
 import com.bellatrixos.context_menu.OnItemClickListener
 import com.bellatrixos.desktop.interfaces.TypeProvider
-import com.bellatrixos.startmenu.g
+import com.bellatrixos.startmenu.StartMenuIconCallback
 import com.bellatrixos.variables.Global
 import com.bellatrixos.windows.files.FileExtensions
 import com.bellatrixos.windows.icons.IconEngine
@@ -119,7 +119,7 @@ class DesktopAdapter(@JvmField val x: Context) : RecyclerView.Adapter<DesktopAda
             } else if (type != -1) {
                 when (type) {
                     0 -> u.setImageResource(R.drawable.img_this_pc)
-                    1 -> IconEngine.b(context).c(data.orEmpty(), g(u))
+                    1 -> IconEngine.b(context).c(data.orEmpty(), StartMenuIconCallback(u))
                     3 -> u.setImageResource(R.drawable.img_folder_default)
                     else -> u.setImageResource(FileExtensions.e(name))
                 }

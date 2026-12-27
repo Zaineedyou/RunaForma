@@ -425,7 +425,7 @@ class e(@JvmField val u: MainActivity) :
         editText.onFocusChangeListener = View.OnFocusChangeListener { _, hasFocus ->
             if (hasFocus) editText.post(selectName)
         }
-        editText.setOnLongClickListener(com.bellatrixos.startmenu.b(1, selectName))
+        editText.setOnLongClickListener(com.bellatrixos.startmenu.StartMenuLongClick(1, selectName))
     }
 
     override fun a(view: View, i2: Int) {

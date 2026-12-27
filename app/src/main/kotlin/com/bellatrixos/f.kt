@@ -110,7 +110,7 @@ class f(
                 val relativeLayout3: RelativeLayout = mainActivity3.L0 ?: return
                 val cVar = c(mainActivity3, 2)
                 relativeLayout3.setOnTouchListener(com.bellatrixos.searchapp.d(1))
-                relativeLayout3.setOnLongClickListener(com.bellatrixos.startmenu.b(0, cVar))
+                relativeLayout3.setOnLongClickListener(com.bellatrixos.startmenu.StartMenuLongClick(0, cVar))
                 relativeLayout3.setOnGenericMotionListener { _, motionEvent ->
                     var z = false
                     if (motionEvent.action == MotionEvent.ACTION_BUTTON_PRESS &&

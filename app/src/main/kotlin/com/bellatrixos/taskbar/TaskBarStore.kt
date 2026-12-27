@@ -19,7 +19,7 @@ class TaskBarStore(
     companion object {
         const val FILE = "layout.toml"
         const val ERRORS = "errors.txt"
-        const val GUEST_DIR = ".config/bellatrix/taskbar"
+        const val GUEST_DIR = ".config/runaforma/taskbar"
         private const val WRITTEN = "taskbar_layout_written"
         private const val HEADER =
             "# RunaForma taskbar layout. Edit pins to change the taskbar; errors.txt says what was ignored.\n" +

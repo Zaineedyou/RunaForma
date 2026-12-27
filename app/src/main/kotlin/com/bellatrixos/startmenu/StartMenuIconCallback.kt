@@ -6,7 +6,7 @@ import com.bellatrixos.startmenu.listeners.StartMenuBG
 import com.bellatrixos.windows.icons.IconEngine
 
 /** Callback ikon Start Menu: bersihkan atau pasang bitmap hasil loader. */
-class g(@JvmField val u: ImageView) : StartMenuBG.OnChangeListener, IconEngine.Callback {
+class StartMenuIconCallback(@JvmField val u: ImageView) : StartMenuBG.OnChangeListener, IconEngine.Callback {
     override fun a() {
         u.setImageBitmap(null)
     }
