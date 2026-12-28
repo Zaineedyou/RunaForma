@@ -36,10 +36,10 @@ import java.util.concurrent.Executors
  * and nothing's happening for [IDLE_STOP_MS]. Main thread.
  */
 class VoiceSession(
-    private val context: Context,
-    private val proot: Proot,
-    private val agents: AgentStore,
-    private val speaker: Speaker,
+    internal val context: Context,
+    internal val proot: Proot,
+    internal val agents: AgentStore,
+    internal val speaker: Speaker,
 ) {
     enum class Phase { Off, Starting, Idle, Thinking, Working, Approval }
 
@@ -70,11 +70,10 @@ class VoiceSession(
 
     /** An agent picked that wasn't installed: installing, or failed to (its log in [installState]); null otherwise. */
     var installing by mutableStateOf<Agent?>(null)
-        private set
 
     val installState: JobState get() = installing?.let { agents.states[it.bin] } ?: JobState.Idle
 
-    private val scope = MainScope()
+    internal val scope = MainScope()
 
     /** Installs [to], picked though it isn't there, and talks to it once it is (not while a task runs). */
     fun install(to: Agent) {
@@ -101,7 +100,7 @@ class VoiceSession(
     fun opensFor(agent: Agent?) = talksTo(agent) && Speech.available(context)
 
     /** The agent the screen opens with next, from the AI bar; null for the last one used. */
-    private var wanted: Agent? = null
+    internal var wanted: Agent? = null
 
     /** Talks to [to] when the screen opens, as the AI bar asks: now, or as it starts. Not while a task runs. */
     fun prefer(to: Agent) {
@@ -118,14 +117,11 @@ class VoiceSession(
     }
 
     var agent by mutableStateOf<Agent?>(null)
-        private set
     var phase by mutableStateOf(Phase.Off)
-        private set
     val transcript = mutableStateListOf<Entry>()
 
     /** The reply being written now, before it joins [transcript]. */
     var reply by mutableStateOf("")
-        private set
 
     /** This task's tool calls, the latest last. */
     val steps = mutableStateListOf<String>()
@@ -147,95 +143,72 @@ class VoiceSession(
 
     /** When the task in progress started (ms), for the time shown. */
     var since by mutableLongStateOf(0L)
-        private set
 
     /** Prompts sent and not answered yet. */
     var turns by mutableIntStateOf(0)
-        private set
     val busy get() = turns > 0
 
     /** Every question answered yes without asking. */
     var approveAll by mutableStateOf(false)
-        private set
 
     /** The user types and reads instead of talking: nothing is said aloud. */
     var typing by mutableStateOf(false)
-        private set
 
     /** Whether the agent was last told the user types: it starts out knowing it's a voice conversation. */
-    private var toldTyping = false
+    internal var toldTyping = false
 
     /** A conversation put aside by a new one, which [resume] brings back. */
     var canResume by mutableStateOf(false)
-        private set
 
     /** Opened anew: the next [wake] puts the conversation aside and starts a new one. */
-    private var anew = false
+    internal var anew = false
 
     /** Prompts sent since the agent started, for [VOICE_REMINDER]. */
-    private var sent = 0
+    internal var sent = 0
 
-    private var link: AgentLink? = null
-    private var process: Process? = null
+    internal var link: AgentLink? = null
+    internal var process: Process? = null
 
-    private var session: String? = null
-    private val always = HashSet<String>()
-    private var buffer = ""
-    private var afterTool = false
+    internal var session: String? = null
+    internal val always = HashSet<String>()
+    internal var buffer = ""
+    internal var afterTool = false
 
     /** The turn in progress has its reply so far in the transcript already ([ask]), so it did say something. */
-    private var keptEarly = false
-    private var lastSaid = 0L
-    private var lastEvent = 0L
-    private var doneAt = 0L
+    internal var keptEarly = false
+    internal var lastSaid = 0L
+    internal var lastEvent = 0L
+    internal var doneAt = 0L
 
     /** When the turn in progress was asked, and whether anything came back since. */
-    private var asked = 0L
-    private var heardBack = false
-    private var restarts = 0
-    private var screens = 0
-    private val complaints = ArrayDeque<String>()
-    private val main = Handler(Looper.getMainLooper())
+    internal var asked = 0L
+    internal var heardBack = false
+    internal var restarts = 0
+    internal var screens = 0
+    internal val complaints = ArrayDeque<String>()
+    internal val main = Handler(Looper.getMainLooper())
 
     /** Writes to the agent off the main thread, in order: a full pipe mustn't freeze the screen. */
-    private val writer = Executors.newSingleThreadExecutor { Thread(it, "voice-write").apply { isDaemon = true } }
+    internal val writer = Executors.newSingleThreadExecutor { Thread(it, "voice-write").apply { isDaemon = true } }
 
     /**
      * Files, the trace and stopping the agent, in order, apart from [writer]: an agent that stopped reading blocks
      * its writes, and that mustn't hold up saving the conversation, [resume]'s wait for it, or the kill that ends it.
      */
-    private val files = Executors.newSingleThreadExecutor { Thread(it, "voice-files").apply { isDaemon = true } }
+    internal val files = Executors.newSingleThreadExecutor { Thread(it, "voice-files").apply { isDaemon = true } }
 
     val dir get() = File(context.filesDir, "voice")
 
-    /**
-     * What went to and came from the agent, for finding out why it misbehaves: ~/.cache/bellatrix/voice-agent.log in
-     * Linux, readable from a terminal, cut in half when it passes 1 MB. Not in /tmp, which is emptied as the launcher
-     * starts: an update or Android ending the process took the log of what went wrong with it.
-     */
-    private fun trace(
-        way: Char,
-        line: String,
-    ) = files.execute {
-        runCatching {
-            val log = File(proot.home, ".cache/bellatrix/voice-agent.log").apply { parentFile?.mkdirs() }
-            if (log.length() > 1_000_000) log.writeText(log.readText().takeLast(500_000))
-            log.appendText("${System.currentTimeMillis() % 100_000_000} $way ${line.take(4000)}\n")
-        }
-    }
-    private val settingsFile get() = File(dir, "settings.json")
+    internal val settingsFile get() = File(dir, "settings.json")
 
     /** The language it listens and reads aloud in, a tag ("de"); null for the launcher's. */
     var language by mutableStateOf<String?>(null)
-        private set
 
     /** The voice replies are read in, by name; null for the engine's choice for [language]. */
     var voice by mutableStateOf<String?>(null)
-        private set
 
     /** How fast replies are read: 1 is the engine's normal speed; a little faster by default, as replies can be long. */
     var rate by mutableFloatStateOf(DEFAULT_RATE)
-        private set
 
     init {
         readJson(settingsFile)?.let { s ->
@@ -259,14 +232,6 @@ class VoiceSession(
         speaker.use(language, voice, rate)
         saveSettings()
     }
-
-    private fun transcriptFile(bin: String) = File(dir, "transcript-$bin.json")
-
-    private fun sessionFile(bin: String) = File(dir, "session-$bin.json")
-
-    private fun previousTranscriptFile(bin: String) = File(dir, "previous-transcript-$bin.json")
-
-    private fun previousSessionFile(bin: String) = File(dir, "previous-session-$bin.json")
 
     // ---------- the screen
 
@@ -343,51 +308,6 @@ class VoiceSession(
         sendPrompt(said, fresh)
     }
 
-    /**
-     * The one path that sends a prompt. Everything that adds a turn goes through here, including a spoken
-     * alternative to a refused approval, so busy/watchdog/idle accounting can't be skipped.
-     */
-    private fun sendPrompt(
-        said: String,
-        fresh: Boolean,
-        record: Boolean = true,
-    ) {
-        if (said.isEmpty() || agent == null) return
-        if (fresh) {
-            steps.clear()
-            since = System.currentTimeMillis()
-        }
-        turns++
-        if (record) {
-            transcript += Entry("you", said)
-            saveTranscript()
-        }
-        saveSession()
-        phase = Phase.Thinking
-        lastEvent = System.currentTimeMillis()
-        if (fresh) {
-            asked = lastEvent
-            heardBack = false
-        }
-        link?.prompt(withNote(said))
-    }
-
-    /**
-     * [said] with what the agent should know first: that the user switched between typing and talking, and, for
-     * an agent that got [VOICE_PROMPT] only with its first prompt (ACP), a reminder to keep it short now and then.
-     */
-    private fun withNote(said: String): String {
-        sent++
-        val note =
-            when {
-                typing != toldTyping -> if (typing) TYPING_NOTE else TALKING_NOTE
-                !typing && link?.instructed == false && sent % REMIND_EVERY == 0 -> VOICE_REMINDER
-                else -> null
-            }
-        toldTyping = typing
-        return if (note == null) said else "($note)\n\n$said"
-    }
-
     /** Types and reads instead of talking, or talks again; the agent hears of it with the next prompt. */
     fun type(on: Boolean) {
         if (on == typing) return
@@ -428,7 +348,7 @@ class VoiceSession(
         // Questions that came while this one was up and that "always" now covers.
         for (other in approvals.toList()) if (approveAll || Steps.covered(other.key, this.always)) answer(other.id, true)
         settle()
-        approvals.firstOrNull()?.let(::announce)
+        approvals.firstOrNull()?.let(this@VoiceSession::announce)
     }
 
     fun approveEverything(on: Boolean) {
@@ -508,352 +428,21 @@ class VoiceSession(
         start()
     }
 
-    /** Whether the user said anything in this conversation: one with only notes isn't worth keeping. */
-    private fun said() = transcript.any { it.who == "you" }
-
-    /** The conversation aside for [resume] and a new one begun; the agent is stopped when it was in the old one. */
-    private fun putAside() {
-        val a = agent ?: return
-        if (!said()) return
-        val id = session
-        stopAgent()
-        if (id != null) keepPrevious(a, id, transcript.toList())
-        transcript.clear()
-        saveTranscript()
-        files.execute { sessionFile(a.bin).delete() }
-        session = null
-        notice = null
-    }
-
-    private fun keepPrevious(
-        a: Agent,
-        id: String,
-        lines: List<Entry>,
-    ) {
-        writeLines(previousTranscriptFile(a.bin), lines)
-        writeFile(previousSessionFile(a.bin), json("id" to id, "at" to System.currentTimeMillis()).toString())
-        canResume = true
-    }
-
     // ---------- the agent
 
-    /** [to]'s conversation: the last one when it's recent, or, with [anyAge] (to be put aside), whatever its age. */
-    private fun load(
-        to: Agent,
-        anyAge: Boolean = false,
-    ) {
-        agent = to
-        always.clear()
-        // The last agent's trouble isn't this one's.
-        notice = null
-        transcript.clear()
-        canResume = previousSessionFile(to.bin).isFile
-        val last = readJson(sessionFile(to.bin))
-        val fresh = last != null && (anyAge || System.currentTimeMillis() - last.optLong("at") < RESUME_MS)
-        session = if (fresh) last!!.optString("id").ifEmpty { null } else null
-        if (fresh) {
-            transcript += readLines(transcriptFile(to.bin))
-            if (last!!.optBoolean("busy")) transcript += Entry("note", str(R.string.voice_note_task_stopped))
-        }
-    }
-
-    private fun start() {
-        val a = agent ?: return
-        // Lines go to the process this link started, never to one started after it (a switch, a restart).
-        var to: Process? = null
-        val l = VOICE_LINKS.getValue(a.bin).invoke { line -> to?.let { p -> writer.execute { write(p, line) } } }
-        link = l
-        toldTyping = false
-        sent = 0
-        complaints.clear()
-        phase = Phase.Starting
-        val p =
-            runCatching { proot.process(a.prepared(l.command(session))).redirectErrorStream(false).start() }.getOrElse {
-                phase = Phase.Off
-                notice = str(R.string.voice_cant_start, a.name, it.message.orEmpty())
-                return
-            }
-        process = p
-        to = p
-        val opening = l.open(session)
-        trace('$', "start ${a.bin}" + (session?.let { " resuming $it" } ?: ""))
-        // Stopping the agent closes its pipes under these readers: that ends them, it isn't an error.
-        Thread({
-            runCatching {
-                p.inputStream.bufferedReader().forEachLine { line ->
-                    trace('<', line)
-                    main.post {
-                        if (process === p) {
-                            // A bug in what an event does is logged; it never takes the launcher down.
-                            runCatching { events(read(l, line)) }.onFailure { Log.w(TAG, "couldn't handle the agent's line", it) }
-                        }
-                    }
-                }
-            }
-            runCatching { p.waitFor() }
-            main.post { exited(p) }
-        }, "voice-read").apply { isDaemon = true }.start()
-        Thread({
-            runCatching {
-                p.errorStream.bufferedReader().forEachLine { line ->
-                    trace('!', line)
-                    main.post { if (process === p) complain(line) }
-                }
-            }
-        }, "voice-err").apply { isDaemon = true }.start()
-        events(opening)
-        startWatch()
-    }
-
-    /** What [line] means; a line it can't make sense of is logged and skipped, it never takes the launcher down. */
-    private fun read(
-        l: AgentLink,
-        line: String,
-    ): List<LinkEvent> =
-        runCatching { l.read(line) }.getOrElse {
-            Log.w(TAG, "couldn't read the agent's line", it)
-            emptyList()
-        }
-
-    private fun write(
-        p: Process,
-        line: String,
-    ) {
-        trace('>', line)
-        runCatching {
-            p.outputStream.write((line + "\n").toByteArray())
-            p.outputStream.flush()
-        }.onFailure { Log.w(TAG, "couldn't write to the agent", it) }
-    }
-
-    private fun stopAgent() {
-        val p = process ?: return
-        process = null
-        if (turns > 0) saveSession(busy = true)
-        speaker.stop()
-        approvals.clear()
-        turns = 0
-        endReply()
-        phase = Phase.Off
-        files.execute { killTree(p) }
-    }
-
-    private val idleStop = Runnable { if (screens == 0 && !busy && approvals.isEmpty()) stopAgent() }
-
-    private fun scheduleIdleStop() {
-        main.removeCallbacks(idleStop)
-        if (screens == 0) main.postDelayed(idleStop, IDLE_STOP_MS)
-    }
-
-    private fun exited(p: Process) {
-        if (process !== p) return
-        process = null
-        val code = runCatching { p.exitValue() }.getOrDefault(-1)
-        val said = complaints.joinToString(" ").lowercase()
-        Log.i(TAG, "${agent?.bin} exited $code: ${said.takeLast(300)}")
-        val wasBusy = busy
-        turns = 0
-        approvals.clear()
-        endReply()
-        if (session != null && Regex("no conversation|not found|invalid session").containsMatchIn(said)) {
-            agent?.let { sessionFile(it.bin).delete() }
-            session = null
-            transcript += Entry("note", str(R.string.voice_note_cant_continue))
-            saveTranscript()
-            return start()
-        }
-        if (restarts < 3 && screens > 0) {
-            restarts++
-            start()
-            if (wasBusy) notice = str(R.string.voice_restarted, name)
-        } else {
-            phase = Phase.Off
-            if (wasBusy || screens > 0) notice = str(R.string.voice_stopped, name, complaints.lastOrNull().orEmpty().take(200))
-        }
-    }
-
-    private fun complain(line: String) {
-        complaints.addLast(line)
-        while (complaints.size > 20) complaints.removeFirst()
-    }
+    internal val idleStop = Runnable { if (screens == 0 && !busy && approvals.isEmpty()) stopAgent() }
 
     // ---------- what it says
 
-    private fun events(list: List<LinkEvent>) {
-        if (list.isEmpty()) return
-        lastEvent = System.currentTimeMillis()
-        for (e in list) {
-            when (e) {
-                is LinkEvent.Session -> {
-                    session = e.id
-                    saveSession()
-                }
-                LinkEvent.Ready -> if (phase == Phase.Starting) phase = Phase.Idle
-                LinkEvent.ResumeFailed -> {
-                    transcript += Entry("note", str(R.string.voice_note_cant_continue))
-                    saveTranscript()
-                }
-                is LinkEvent.Text -> {
-                    heardBack = true
-                    var d = e.text
-                    if (afterTool && reply.isNotEmpty() && !reply.last().isWhitespace()) d = " " + d.trimStart()
-                    afterTool = false
-                    buffer += d
-                    reply += d
-                    handOver(final = false)
-                    if (phase != Phase.Approval) phase = Phase.Working
-                }
-                LinkEvent.Working -> {
-                    heardBack = true
-                    handOver(final = true)
-                    afterTool = true
-                    if (System.currentTimeMillis() - lastSaid > PROGRESS_MS) say(spoken(R.string.voice_say_moment))
-                    if (phase != Phase.Approval) phase = Phase.Working
-                }
-                is LinkEvent.Step -> {
-                    steps += (if (e.sub) "  " else "") + shown(e.act)
-                    while (steps.size > 50) steps.removeAt(0)
-                    for (path in e.images) keepImage(path)
-                }
-                is LinkEvent.Ask -> {
-                    heardBack = true
-                    val a = Approval(e.id, e.act, shown(e.act), said(e.act), e.detail.take(400), e.key)
-                    if (approveAll || Steps.covered(e.key, always)) {
-                        link?.answer(e.id, true, false, null)
-                    } else {
-                        approvals += a
-                        if (approvals.size == 1) {
-                            phase = Phase.Approval
-                            announce(a)
-                        }
-                    }
-                }
-                is LinkEvent.Done -> {
-                    // Not an answer to a prompt (Claude ends a failed --resume with an error result): nothing to say.
-                    val prompted = turns > 0
-                    turns = (turns - 1).coerceAtLeast(0)
-                    doneAt = System.currentTimeMillis()
-                    restarts = 0
-                    val had = reply.isNotBlank() || keptEarly || transcript.lastOrNull()?.who == "image"
-                    val said = reply
-                    keptEarly = false
-                    endReply()
-                    saveSession()
-                    if (prompted && e.error != null) {
-                        say(spoken(R.string.voice_say_failed))
-                        notice = failure(e.error, said).take(200).ifEmpty { str(R.string.voice_failed) }
-                    } else if (prompted && !had && !e.cancelled) {
-                        notice = str(R.string.voice_nothing_to_say, name)
-                    }
-                    if (turns == 0) {
-                        settle()
-                        scheduleIdleStop()
-                    }
-                }
-                is LinkEvent.Retrying -> notice = str(R.string.voice_retrying, e.error)
-                // It can't take prompts (not signed in): stopped, so the next one starts it again rather than waiting forever.
-                is LinkEvent.Failed -> {
-                    stopAgent()
-                    notice = "$name: " + e.message.ifEmpty { str(R.string.voice_failed) }
-                    return
-                }
-            }
-        }
-    }
-
-    /** The phase once something's done: a question waiting, the task going on, or nothing. */
-    private fun settle() {
-        phase = if (approvals.isNotEmpty()) Phase.Approval else if (busy) Phase.Working else Phase.Idle
-    }
-
-    private fun announce(a: Approval) = say(spoken(R.string.voice_say_wants, name, said(a.act, aloud = true)))
-
     /** The agent's name, for what's shown and said. */
-    private val name get() = agent?.name ?: str(R.string.voice_the_agent)
-
-    /** Text in the launcher's language: the application's resources follow the language picked in the launcher. */
-    private fun str(
-        id: Int,
-        vararg args: Any,
-    ) = context.getString(id, *args)
-
-    /**
-     * Text said aloud: in the language replies are read in, when the launcher has its text in it, so a German voice
-     * doesn't read the launcher's English; else the launcher's.
-     */
-    private fun spoken(
-        id: Int,
-        vararg args: Any,
-    ) = AppLanguage.stringIn(context, speaker.locale, id, *args) ?: str(id, *args)
+    internal val name get() = agent?.name ?: str(R.string.voice_the_agent)
 
     /** A step as it's shown: "reading x.png". */
     fun shown(act: Act): String = if (act.verb == Act.Verb.Tool) act.what.ifEmpty { str(R.string.voice_step_tool) } else str(STEP.getValue(act.verb), act.what)
 
-    /** What it wants to do, after "Claude Code wants to": "read x.png"; [aloud], in the language it's said in. */
-    private fun said(
-        act: Act,
-        aloud: Boolean = false,
-    ): String {
-        val id = if (act.verb == Act.Verb.Tool && act.what.isEmpty()) R.string.voice_do_tool_unknown else DOES.getValue(act.verb)
-        return if (aloud) spoken(id, act.what) else str(id, act.what)
-    }
-
-    /** Finished sentences to the voice as soon as they're complete; the rest when the reply ends. */
-    private fun handOver(final: Boolean) {
-        while (true) {
-            val m = SENTENCE.find(buffer) ?: break
-            if (m.range.last + 1 == buffer.length && !final && !buffer.endsWith("\n")) break
-            say(buffer.substring(0, m.range.last + 1))
-            buffer = buffer.substring(m.range.last + 1)
-        }
-        if (final && buffer.isNotBlank()) say(buffer)
-        if (final) buffer = ""
-    }
-
-    private fun say(text: String) {
-        if (typing) return
-        val clean = spokenText(text)
-        if (clean.isEmpty()) return
-        lastSaid = System.currentTimeMillis()
-        speaker.speak(clean)
-    }
-
-    /** The reply so far into the transcript, as its own paragraph. */
-    private fun endReply() {
-        handOver(final = true)
-        keepReply()
-        afterTool = false
-    }
-
-    /** What's written of the reply into the transcript, while the voice goes on with it: what follows is a new paragraph. */
-    private fun keepReply() {
-        if (reply.isNotBlank()) {
-            transcript += Entry("agent", reply.trim())
-            saveTranscript()
-        }
-        reply = ""
-    }
-
-    /** A picture it read, like a widget's preview: copied now, as the next owl-check overwrites it, after what it said so far. */
-    private fun keepImage(guestPath: String) {
-        val source = proot.guestFile(guestPath)?.takeIf { it.isFile } ?: return
-        endReply()
-        val images = File(dir, "images").apply { mkdirs() }
-        images.listFiles()?.sortedBy { it.name }?.dropLast(29)?.forEach { it.delete() }
-        val copy = File(images, "${System.nanoTime()}.${source.extension.lowercase()}")
-        runCatching { source.copyTo(copy) }.onFailure { return }
-        // The same picture again with nothing in between: just the newer one.
-        transcript.lastOrNull()?.takeIf { it.who == "image" && it.text.substringAfterLast('|') == guestPath }?.let {
-            File(it.text.substringBefore('|')).delete()
-            transcript.removeAt(transcript.lastIndex)
-        }
-        transcript += Entry("image", copy.path + "|" + guestPath)
-        saveTranscript()
-    }
-
     // ---------- a watch for stuck turns and folded prompts
 
-    private val watch =
+    internal val watch =
         object : Runnable {
             override fun run() {
                 val now = System.currentTimeMillis()
@@ -870,61 +459,16 @@ class VoiceSession(
             }
         }
 
-    private fun startWatch() {
-        main.removeCallbacks(watch)
-        main.postDelayed(watch, 1000)
-    }
-
     // ---------- files
 
-    private fun saveTranscript() {
-        val a = agent ?: return
-        writeLines(transcriptFile(a.bin), transcript)
-    }
-
-    private fun saveSession(busy: Boolean = this.busy) {
-        val a = agent ?: return
-        val id = session ?: return
-        writeFile(sessionFile(a.bin), json("id" to id, "at" to System.currentTimeMillis(), "busy" to busy).toString())
-    }
-
-    private fun saveSettings() =
-        writeFile(
-            settingsFile,
-            json("agent" to agent?.bin, "approveAll" to approveAll, "typing" to typing, "language" to language, "voice" to voice, "rate" to rate.toDouble()).toString(),
-        )
-
-    private fun writeFile(
-        file: File,
-        text: String,
-    ) = files.execute {
-        runCatching {
-            file.parentFile?.mkdirs()
-            val tmp = File(file.path + ".tmp")
-            tmp.writeText(text)
-            tmp.renameTo(file)
-        }
-    }
-
-    private fun readJson(file: File) = runCatching { JSONObject(file.readText()) }.getOrNull()
-
-    /** A conversation's lines, its last 200. */
-    private fun writeLines(
-        file: File,
-        lines: List<Entry>,
-    ) = writeFile(file, JSONArray(lines.takeLast(200).map { json("who" to it.who, "text" to it.text) }).toString())
-
-    private fun readLines(file: File) =
-        runCatching { JSONArray(file.readText()).objects().map { Entry(it.optString("who"), it.optString("text")) } }.getOrNull().orEmpty()
-
     companion object {
-        private const val TAG = "voice"
+        internal const val TAG = "voice"
 
         /**
          * An agent's error that it isn't signed in: Claude's "Not logged in", Grok's "Authentication required", Hermes's
          * "not connected to any AI provider yet".
          */
-        private val LOGIN = Regex("log ?in|sign ?in|authenticat|api key|credential|not connected to any (ai )?provider", RegexOption.IGNORE_CASE)
+        internal val LOGIN = Regex("log ?in|sign ?in|authenticat|api key|credential|not connected to any (ai )?provider", RegexOption.IGNORE_CASE)
 
         /**
          * What a failed prompt's notice says: its [error], or, when only the reply it [said] tells it isn't signed in, that
@@ -941,12 +485,12 @@ class VoiceSession(
             return if (LOGIN.containsMatchIn(sentence)) sentence else error
         }
 
-        private val SENTENCE_END = Regex("(?<=[.!?])\\s+")
+        internal val SENTENCE_END = Regex("(?<=[.!?])\\s+")
 
         internal fun needsLogin(notice: String) = LOGIN.containsMatchIn(notice)
 
         /** How a step is shown ([shown]) and how what it wants to do is said ([said]), by verb; each takes [Act.what]. */
-        private val STEP =
+        internal val STEP =
             mapOf(
                 Act.Verb.Run to R.string.voice_step_run,
                 Act.Verb.Read to R.string.voice_step_read,
@@ -958,7 +502,7 @@ class VoiceSession(
                 Act.Verb.Subtask to R.string.voice_step_subtask,
                 Act.Verb.Plan to R.string.voice_step_plan,
             )
-        private val DOES =
+        internal val DOES =
             mapOf(
                 Act.Verb.Run to R.string.voice_do_run,
                 Act.Verb.Read to R.string.voice_do_read,
@@ -978,18 +522,18 @@ class VoiceSession(
         const val QUIET_MS = 120_000L
         const val SILENT_MS = 45_000L
         const val PROGRESS_MS = 12_000L
-        private const val REMIND_EVERY = 5
-        private const val VOICE_REMINDER = "Still a voice conversation: keep it short."
-        private const val TYPING_NOTE =
+        internal const val REMIND_EVERY = 5
+        internal const val VOICE_REMINDER = "Still a voice conversation: keep it short."
+        internal const val TYPING_NOTE =
             "The user switched to typing: they type their messages and read your replies on screen, nothing is read " +
                 "aloud now. You may say a little more, but keep it plain text without markdown."
-        private const val TALKING_NOTE = "The user is talking again: your replies are read aloud. Keep them short and spoken, as before."
-        private val SENTENCE = Regex("[.!?:;](\\s|$)|\\n")
+        internal const val TALKING_NOTE = "The user is talking again: your replies are read aloud. Keep them short and spoken, as before."
+        internal val SENTENCE = Regex("[.!?:;](\\s|$)|\\n")
         /*
          * Yes and no to a question, in the screen's languages, as speech-to-text writes them. Not \W or \b: Android's
          * ICU counts CJK as word characters and the JVM doesn't, and Chinese has no word breaks to find anyway.
          */
-        private const val EDGE = "[\\s\\p{P}]*"
+        internal const val EDGE = "[\\s\\p{P}]*"
         internal val YES =
             Regex(
                 "^$EDGE(?:(?:yes|yeah|yep|sure|ok|okay|allow|allowed|approve|go ahead|do it|go|fine|alright|please do|" +

@@ -130,63 +130,63 @@ import kotlin.math.abs
 import kotlin.math.roundToInt
 import com.bellatrixos.widgets.lang.textOrNull
 
-private const val MAX_HTTP_BYTES = 1 shl 20
+internal const val MAX_HTTP_BYTES = 1 shl 20
 
 /** WebSockets open at once; a widget's page and its neighbours are live together. */
-private const val MAX_WEBSOCKETS = 8
+internal const val MAX_WEBSOCKETS = 8
 
 /** Why a request whose response is over [MAX_HTTP_BYTES] failed; it isn't tried again any sooner than its interval. */
 internal const val HTTP_TOO_BIG = "the response is over 1 MB, more than a widget reads"
 
-private const val MAX_REDIRECTS = 5
+internal const val MAX_REDIRECTS = 5
 
-private val REDIRECTS = setOf(301, 302, 303, 307, 308)
+internal val REDIRECTS = setOf(301, 302, 303, 307, 308)
 
 /**
  * How often `android.drawer` changes at most. Icons load one at a time, and each changes `hasIcon`: without this a
  * cold start would rebuild the drawer, and everything a panel works out from it, once for every icon.
  */
-private const val DRAWER_EVERY_MS = 200L
+internal const val DRAWER_EVERY_MS = 200L
 
 /** How many shortcuts from shortcuts(...) stay openable by key: a few menus' worth. */
-private const val MAX_OFFERED = 64
+internal const val MAX_OFFERED = 64
 
 /** Web images and sounds: largest download, how long a kept one is used without asking again, how long to wait after a failure, and the cache's size. */
-private const val MAX_FILE_BYTES = 8 shl 20
-private const val FILE_FRESH_MS = 24 * 3600_000L
-private const val FILE_RETRY_MS = 60_000L
-private const val FILE_CACHE_BYTES = 64L shl 20
-private const val NOTIFY_CHANNEL = "widgets"
+internal const val MAX_FILE_BYTES = 8 shl 20
+internal const val FILE_FRESH_MS = 24 * 3600_000L
+internal const val FILE_RETRY_MS = 60_000L
+internal const val FILE_CACHE_BYTES = 64L shl 20
+internal const val NOTIFY_CHANNEL = "widgets"
 
 /**
  * What widgets can reach: guest commands (in shared shells, never with
  * Android permissions), HTTP, a few Android facts and actions.
  */
 class WidgetServices(
-    private val context: Context,
-    private val proot: Proot,
-    private val runtime: Runtime,
-    private val scope: CoroutineScope,
+    internal val context: Context,
+    internal val proot: Proot,
+    internal val runtime: Runtime,
+    internal val scope: CoroutineScope,
 ) : Services {
     /** Sources share a few shells, so one slow command doesn't stall the rest. */
     val shells = ShellPool(proot, 3)
 
     /** Actions get their own shell: a long run(...) never delays widget updates. */
-    private val actionShell = GuestShell(proot)
-    private val streams = Streams(proot, scope)
+    internal val actionShell = GuestShell(proot)
+    internal val streams = Streams(proot, scope)
 
     /** What's playing on the phone. */
     val media = Media(context)
-    private val notifications = Notifications(context, media, ::profileKind)
-    private val volume = Volume(context)
-    private val alarm = Alarm(context)
-    private val audio = AudioLevels(context)
-    private val modes = Modes(context)
-    private val sim = Sim(context)
-    private val motion = Motion(context)
+    internal val notifications = Notifications(context, media, this@WidgetServices::profileKind)
+    internal val volume = Volume(context)
+    internal val alarm = Alarm(context)
+    internal val audio = AudioLevels(context)
+    internal val modes = Modes(context)
+    internal val sim = Sim(context)
+    internal val motion = Motion(context)
     /** android.airpods and airpods(...); each activity that shows widgets lets it ask for Bluetooth while it's in front. */
     val airpods = AirPods(context, scope)
-    private val panels = SystemPanels(context)
+    internal val panels = SystemPanels(context)
 
     /** Opens launcher screens ("style" or "themes", "agents", "drawer"); set by the UI. */
     var launcherAction: ((String) -> Unit)? = null
@@ -197,7 +197,7 @@ class WidgetServices(
     /** The home screen's view, for haptic(): View haptics follow the user's touch feedback setting and need no permission; set by the UI. */
     var view: View? = null
 
-    private val recent = HashMap<String, Pair<Long, Deferred<ShellResult>>>()
+    internal val recent = HashMap<String, Pair<Long, Deferred<ShellResult>>>()
 
     /** Identical commands from several widgets within a second run once. */
     override suspend fun cmd(
@@ -243,48 +243,10 @@ class WidgetServices(
         }
 
     /** One flow per source, however many widgets read it: each built its own, so the drawer's list was made once for each. */
-    private val shared = HashMap<String, Flow<Value>?>()
+    internal val shared = HashMap<String, Flow<Value>?>()
 
     override fun androidUpdates(name: String): Flow<Value>? =
         shared.getOrPut(name) { updatesOf(name)?.shareIn(scope, SharingStarted.WhileSubscribed(0, 0), replay = 1) }
-
-    private fun updatesOf(name: String): Flow<Value>? =
-        when (name) {
-            "media" -> media.updates()
-            "notifications" -> notifications.updates()
-            "volume" -> volume.updates()
-            "alarm" -> alarm.updates()
-            "audio" -> audio.updates()
-            "modes" -> modes.updates()
-            "sim" -> sim.updates()
-            "motion" -> motion.updates()
-            "location" -> runtime.location.updates()
-            "calendar" -> runtime.calendar.updates()
-            "airpods" -> airpods.updates()
-            // Both read Compose state: the app list and its usage, the installed agents and the one picked.
-            // The apps are up to a thousand values made on each change, as the drawer's are: not on the main thread.
-            "apps" -> snapshotFlow { apps() }.flowOn(Dispatchers.Default)
-            "agents" -> snapshotFlow { agents() }
-            "recent" -> snapshotFlow { recent() }
-            "modifiers" -> snapshotFlow { modifiers() }
-            // Linux's state is a flow of its own, not Compose state: a change of its word starts the drawer's anew.
-            "drawer" -> runtime.bootstrap.state.map(::linuxWord).distinctUntilChanged().flatMapLatest { snapshotFlow { drawer() } }
-                // The first at once, then the latest at most every DRAWER_EVERY_MS.
-                .conflate()
-                .transform {
-                    emit(it)
-                    delay(DRAWER_EVERY_MS)
-                }
-                // Hundreds of apps, made into values on each change: not on the main thread. All it reads is Compose state.
-                .flowOn(Dispatchers.Default)
-            "battery" ->
-                callbackFlow {
-                    // The broadcast is sticky: registering delivers the current state at once.
-                    val receiver = context.registerNotExported(IntentFilter(Intent.ACTION_BATTERY_CHANGED)) { trySend(battery(context)) }
-                    awaitClose { context.unregisterReceiver(receiver) }
-                }.distinctUntilChanged()
-            else -> null
-        }
 
     override fun androidImage(src: String) = media.art(src)
 
@@ -297,15 +259,8 @@ class WidgetServices(
 
     override fun heard(owner: Any) = runtime.dictation.heard(owner)
 
-    /** "work" or "clone" for an app in a profile beside the launcher's own, as the drawer marks it; null for its own. */
-    private fun profileKind(user: UserHandle): String? =
-        if (user == Process.myUserHandle()) null else profileKind(context.getSystemService(UserManager::class.java).getSerialNumberForUser(user))
-
-    /** As above, by [profile]'s serial number (see [com.bellatrixos.apps.AndroidApp.profile]): no binder call. */
-    private fun profileKind(profile: Long?): String? = profile?.let { if (runtime.androidApps.cloned(it)) "clone" else "work" }
-
     /** Apps by package, in the drawer's order: a widget listing every app asks for each one's icon, and a scan per icon was O(n²). */
-    private val appsByPackage by derivedStateOf { runtime.androidApps.apps.groupBy { it.component.packageName } }
+    internal val appsByPackage by derivedStateOf { runtime.androidApps.apps.groupBy { it.component.packageName } }
 
     /**
      * An app's icon as the drawer shows it (its silhouette with monochrome icons), badge included. By package, the launcher's
@@ -332,8 +287,8 @@ class WidgetServices(
      * Shortcuts handed out by shortcuts(...), by the key they got ("x:3"): open(...), appAction("pin", ...) and
      * `icon:` take it. Each keeps the menu it came from, which opens and pins it as the drawer's own menu does.
      */
-    private val offered = ConcurrentHashMap<String, Pair<ShortcutMenu, OfferedShortcut>>()
-    private var offeredCount = 0
+    internal val offered = ConcurrentHashMap<String, Pair<ShortcutMenu, OfferedShortcut>>()
+    internal var offeredCount = 0
 
     override fun shortcuts(
         key: String,
@@ -377,262 +332,16 @@ class WidgetServices(
         return proot.guestFile(p)
     }
 
-    /** The phone itself, which the guest can't identify: it has no DMI tables, and /system isn't mounted. */
-    private fun device(): Value =
-        Obj(
-            mapOf(
-                "model" to Str(Build.MODEL),
-                "maker" to Str(Build.MANUFACTURER.replaceFirstChar { it.uppercase() }),
-                "android" to Str(Build.VERSION.RELEASE),
-                "sdk" to Num(Build.VERSION.SDK_INT.toDouble()),
-                "soc" to Str(if (Build.VERSION.SDK_INT >= 31) Build.SOC_MODEL.takeUnless { it == Build.UNKNOWN }.orEmpty() else ""),
-            ),
-        )
-
     /**
      * What a fetch shows about the phone, all from Android, so it works without Linux:
      * kernel, uptime, memory, storage, CPU, display, build, locale and the launcher itself.
      */
     /** Max clock over the cores in kHz, read once: it doesn't change, and system() runs every interval. Some phones don't let apps read it. */
-    private val maxFreq by lazy {
+    internal val maxFreq by lazy {
         (0 until java.lang.Runtime.getRuntime().availableProcessors()).mapNotNull { i ->
             runCatching { File("/sys/devices/system/cpu/cpu$i/cpufreq/cpuinfo_max_freq").readText().trim().toLong() }.getOrNull()
         }.maxOrNull()
     }
-
-    /**
-     * Bytes sent and received since boot, as Android counts them for every app (no permission needed), with when they
-     * were read: a widget's rate is the change in bytes over the change in [SystemClock.elapsedRealtime], whatever the
-     * gap. A phone that doesn't keep a counter answers -1 for it, null here.
-     */
-    private fun network(): Value {
-        fun bytes(v: Long) = if (v == TrafficStats.UNSUPPORTED.toLong()) Null else Num(v.toDouble())
-        return Obj(
-            mapOf(
-                "rx" to bytes(TrafficStats.getTotalRxBytes()),
-                "tx" to bytes(TrafficStats.getTotalTxBytes()),
-                "mobileRx" to bytes(TrafficStats.getMobileRxBytes()),
-                "mobileTx" to bytes(TrafficStats.getMobileTxBytes()),
-                "uptime" to Num(SystemClock.elapsedRealtime() / 1000.0),
-            ),
-        )
-    }
-
-    private fun system(): Value {
-        val memory = ActivityManager.MemoryInfo().also { context.getSystemService(ActivityManager::class.java).getMemoryInfo(it) }
-        val data = StatFs(Environment.getDataDirectory().path)
-        val display = context.getSystemService(DisplayManager::class.java).getDisplay(Display.DEFAULT_DISPLAY)
-        val mode = display?.mode
-        fun num(v: Long) = Num(v.toDouble())
-        return Obj(
-            mapOf(
-                "kernel" to Str(System.getProperty("os.version").orEmpty()),
-                "uptime" to num(SystemClock.elapsedRealtime() / 1000),
-                "memory" to Obj(mapOf("total" to num(memory.totalMem), "used" to num(memory.totalMem - memory.availMem), "available" to num(memory.availMem))),
-                "storage" to Obj(mapOf("total" to num(data.totalBytes), "used" to num(data.totalBytes - data.availableBytes), "free" to num(data.availableBytes))),
-                "cpu" to
-                    Obj(
-                        mapOf(
-                            "soc" to Str(if (Build.VERSION.SDK_INT >= 31) Build.SOC_MODEL.takeUnless { it == Build.UNKNOWN }.orEmpty() else ""),
-                            "maker" to Str(if (Build.VERSION.SDK_INT >= 31) Build.SOC_MANUFACTURER.takeUnless { it == Build.UNKNOWN }.orEmpty() else ""),
-                            "hardware" to Str(Build.HARDWARE),
-                            "cores" to num(java.lang.Runtime.getRuntime().availableProcessors().toLong()),
-                            "abi" to Str(Build.SUPPORTED_ABIS.firstOrNull().orEmpty()),
-                            "maxMhz" to (maxFreq?.let { num(it / 1000) } ?: Null),
-                        ),
-                    ),
-                "display" to
-                    Obj(
-                        mapOf(
-                            "width" to (mode?.let { num(it.physicalWidth.toLong()) } ?: Null),
-                            "height" to (mode?.let { num(it.physicalHeight.toLong()) } ?: Null),
-                            "hz" to (mode?.let { Num(Math.round(it.refreshRate).toDouble()) } ?: Null),
-                            "dpi" to num(context.resources.displayMetrics.densityDpi.toLong()),
-                        ),
-                    ),
-                "build" to Str(Build.DISPLAY),
-                "codename" to Str(Build.DEVICE),
-                "patch" to Str(Build.VERSION.SECURITY_PATCH),
-                "locale" to Str(java.util.Locale.getDefault().toLanguageTag()),
-                "timezone" to Str(java.util.TimeZone.getDefault().id),
-                "launcher" to Str(BuildConfig.VERSION_NAME),
-                "theme" to (runtime.themes.current?.title?.let(::Str) ?: Null),
-                "apps" to num(runtime.androidApps.apps.size.toLong()),
-            ),
-        )
-    }
-
-    /**
-     * Launchable Android apps for `source a = android.apps`, updated as apps come and go and are opened, each `{key, name, package, component, profile, system, icon, score, last}`.
-     * `key` is [com.bellatrixos.apps.AndroidApp.key], unique across profiles, for `androidApp(a.key)`; `profile` is `work` or
-     * `clone` as on notifications, else null; `icon` is the `app:` src for that copy. `score` and `last` are what the
-     * search ranks by ([com.bellatrixos.apps.AppUsage]), so a widget can rank apps the same way.
-     */
-    private fun apps(): Value =
-        Lst(
-            runtime.androidApps.apps.take(Builtins.MAX_LIST).map { app ->
-                val kind = profileKind(app.profile)
-                val usage = "a:" + app.key
-                Obj(
-                    mapOf(
-                        "key" to Str(app.key),
-                        "name" to Str(app.label),
-                        "package" to Str(app.component.packageName),
-                        "component" to Str(app.component.flattenToShortString()),
-                        "profile" to (kind?.let(::Str) ?: Null),
-                        "system" to bool(app.system),
-                        "icon" to Str("app:${app.component.packageName}${kind?.let { "@$it" } ?: ""}"),
-                        "score" to Num(Math.round(runtime.usage.score(usage) * 10.0) / 10.0),
-                        "last" to (runtime.usage.last(usage)?.let { Num((it / 1000).toDouble()) } ?: Null),
-                    ),
-                )
-            },
-        )
-
-    /**
-     * The coding agents installed in Linux, for `source ag = android.agents`: `{default, installed}`, each agent
-     * `{bin, name, description, command, key, icon}`. `default` is the one the prompt bar asks (null with none
-     * installed) and the one `ask(text)` asks. `key` is its drawer entry's, for `open(...)`, and `icon` its logo.
-     */
-    private fun agents(): Value {
-        fun agent(a: Agent): Value {
-            // The drawer entry AgentStore.managed() writes for it.
-            val key = "l:agent-${a.bin}"
-            return Obj(
-                mapOf(
-                    "bin" to Str(a.bin),
-                    "name" to Str(a.name),
-                    "description" to Str(context.getString(a.description)),
-                    "command" to Str(a.command),
-                    "key" to Str(key),
-                    "icon" to Str("icon:$key"),
-                ),
-            )
-        }
-        val store = runtime.agents
-        return Obj(mapOf("default" to (store.default?.let(::agent) ?: Null), "installed" to Lst(store.installed.map(::agent))))
-    }
-
-    /**
-     * The recent apps strip's apps for `source r = android.recent`, last opened first: Android and Linux apps, owl
-     * apps and shortcuts, each `{key, kind, name, icon, score, last}`. `kind` is `android`, `linux`, `owl` or
-     * `shortcut`; `open(r.key)` opens one and `icon` is its `icon:` src. Like the strip it reorders only once
-     * home is out of sight, so a tap doesn't move what's under the finger.
-     */
-    private fun recent(): Value =
-        Lst(
-            recentApps(runtime, Builtins.MAX_LIST).map { hit ->
-                Obj(
-                    mapOf(
-                        "key" to Str(hit.key),
-                        "kind" to Str(hit.kind),
-                        "name" to Str(hit.label),
-                        "icon" to Str("icon:" + hit.key),
-                        "score" to Num(Math.round(runtime.usage.score(hit.key) * 10.0) / 10.0),
-                        "last" to (runtime.usage.last(hit.key)?.let { Num((it / 1000).toDouble()) } ?: Null),
-                    ),
-                )
-            },
-        )
-
-    /**
-     * The drawer for `source d = android.drawer`: `{apps, linux, monochrome, work, updates}`. `apps` is every app in the drawer's
-     * order (owl apps, Linux apps, shortcuts, Android apps, then the work profile's shortcuts and apps), each
-     * `{key, kind, name, label, icon, hasIcon, initials, profile, alias, paused, dot, actions, score, last}`:
-     * - `label` what screen readers say for it ("WhatsApp work"), for an Image's `label`; `profile` as in `android.apps`; `alias` what search matches besides the name ("WhatsApp work");
-     * - `dot` whether it has a notification dot;
-     * - `paused` for an app in a paused work profile; `actions` the words its long-press menu offers, for appAction(...);
-     * - `hasIcon` whether `icon` draws anything yet; without, the drawer shows `initials` on a badge, as it does a
-     *   silhouette when `monochrome`.
-     * `linux` is "installed", "installing" or "missing"; `work` is `{paused}` while there's a work profile, else null;
-     * `updates` counts the system updates waiting.
-     */
-    private fun drawer(): Value {
-        val apps = runtime.androidApps
-        // Alphabetical, so every section the drawer groups them into reads A-Z whatever order each source lists in.
-        val hits =
-            (runtime.widgets.apps().map { AppHit.Owl(it) } + runtime.linuxApps.apps.filter { !it.id.startsWith("agent-") }.map { AppHit.Linux(it) } +
-                apps.shortcuts.filter { !it.work }.map { AppHit.Shortcut(it) } + apps.apps.filter { !it.work }.map { AppHit.Android(it) } +
-                apps.shortcuts.filter { it.work }.map { AppHit.Shortcut(it) } + apps.apps.filter { it.work }.map { AppHit.Android(it) })
-                .sortedBy { it.label.lowercase() }
-        val list =
-            hits.take(Builtins.MAX_LIST).map { hit ->
-                val dot = hit.hasDot
-                Obj(
-                    mapOf(
-                        "key" to Str(hit.key),
-                        "kind" to Str(hit.kind),
-                        "name" to Str(hit.label),
-                        "label" to Str(if (dot) context.getString(R.string.home_app_has_notifications, hit.spoken) else hit.spoken),
-                        "dot" to bool(dot),
-                        "icon" to Str("icon:" + hit.key),
-                        "profile" to (hit.profileKind?.let(::Str) ?: Null),
-                        "alias" to (hit.alias?.let(::Str) ?: Null),
-                        "paused" to bool(hit.paused(runtime)),
-                        // Whether `icon` draws anything: its silhouette, with monochrome icons. Without one, the drawer shows the initials.
-                        "hasIcon" to bool(appIconOf(runtime, hit.key, LauncherStyle.monochromeIcons) != null),
-                        "initials" to Str(initials(hit.label)),
-                        "actions" to Lst(hit.actionWords().map(::Str)),
-                        "score" to Num(Math.round(runtime.usage.score(hit.key) * 10.0) / 10.0),
-                        "last" to (runtime.usage.last(hit.key)?.let { Num((it / 1000).toDouble()) } ?: Null),
-                    ),
-                )
-            }
-        val work = if (apps.workProfiles.isEmpty()) Null else Obj(mapOf("paused" to bool(apps.workProfiles.any { apps.paused(it) })))
-        // The line around the list, as drawer.border and drawer.border-width in style.toml have it; the list is the file's.
-        val line = LauncherStyle.drawerBorder
-        return Obj(
-            mapOf(
-                "apps" to Lst(list),
-                "linux" to Str(linuxWord(runtime.bootstrap.state.value)),
-                "monochrome" to bool(LauncherStyle.monochromeIcons),
-                "work" to work,
-                "updates" to Num((runtime.updates.pending?.count ?: 0).toDouble()),
-                "border" to Col(null, (line ?: androidx.compose.ui.graphics.Color.Transparent).toArgb()),
-                "borderWidth" to Num(LauncherStyle.drawerBorderWidth.value.toDouble()),
-            ),
-        )
-    }
-
-    /**
-     * `source p = android.power every 2s`: the battery's current, charge and the charger, polled, as Android sends no
-     * broadcast when the current changes. Phones disagree on units and sign, so they're made the same here.
-     */
-    private fun power(): Value {
-        val manager = context.getSystemService(BatteryManager::class.java)
-        val intent = context.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
-        val status = intent?.getIntExtra(BatteryManager.EXTRA_STATUS, -1) ?: -1
-        val charging = status == BatteryManager.BATTERY_STATUS_CHARGING
-        val onBattery = (intent?.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) ?: 0) == 0
-        // Integer.MIN_VALUE where the phone doesn't say.
-        fun property(id: Int) = manager?.getIntProperty(id)?.takeIf { it != Int.MIN_VALUE }
-        // Most phones report µA and µAh, some (OnePlus) mA and mAh: with the screen on a phone draws over 20 mA, and a
-        // battery holds more than 20 mAh until it's all but empty, so a smaller number is already in milli.
-        fun milli(v: Int) = if (abs(v) < 20_000) v.toDouble() else v / 1000.0
-        // Into the battery is positive. Some phones say it the other way round, which the direction it must flow shows.
-        fun current(id: Int) =
-            property(id)?.let(::milli)?.let { if ((charging && it < 0) || (onBattery && it > 0)) -it else it }?.roundToInt()
-        val now = current(BatteryManager.BATTERY_PROPERTY_CURRENT_NOW)
-        val voltage = intent?.getIntExtra(BatteryManager.EXTRA_VOLTAGE, -1)?.takeIf { it > 0 }?.let { it / 1000.0 }
-        // Hidden extras most phones fill in while plugged in, in µA and µV, and 0 otherwise.
-        fun charger(name: String) = intent?.getIntExtra(name, 0)?.takeIf { it > 0 && !onBattery }
-        val chargeTime = if (Build.VERSION.SDK_INT >= 28) manager?.computeChargeTimeRemaining()?.takeIf { it >= 0 } else null
-        fun num(v: Number?) = v?.let { Num(it.toDouble()) } ?: Null
-        return Obj(
-            mapOf(
-                "current" to num(now),
-                "currentAvg" to num(current(BatteryManager.BATTERY_PROPERTY_CURRENT_AVERAGE)),
-                "watts" to num(if (now != null && voltage != null) Math.round(now * voltage / 10.0) / 100.0 else null),
-                "charge" to num(property(BatteryManager.BATTERY_PROPERTY_CHARGE_COUNTER)?.takeIf { it > 0 }?.let(::milli)?.roundToInt()),
-                "chargeTime" to num(chargeTime?.let { it / 1000 }),
-                "maxCurrent" to num(charger("max_charging_current")?.let { (it / 1000.0).roundToInt() }),
-                "maxVoltage" to num(charger("max_charging_voltage")?.let { Math.round(it / 100_000.0) / 10.0 }),
-            ),
-        )
-    }
-
-    /** `source m = android.modifiers`: how the extra keys hold each modifier, `{ctrl, alt, shift}`, each "off", "once" or "locked". */
-    private fun modifiers(): Value = Obj(runtime.keyboard.latches.mapValues { (_, m) -> Str(m.latch.name.lowercase()) })
 
     /** Runs a widget action: terminal, app, run, url, launcher, media, volume, notification, ... */
     override fun act(
@@ -781,7 +490,6 @@ class WidgetServices(
             }
         }
 
-
     override suspend fun webSocket(
         url: String,
         headers: Map<String, String>,
@@ -806,58 +514,20 @@ class WidgetServices(
     }
 
     /** WebSocket connections open now, all widgets together. */
-    private val webSockets = AtomicInteger()
-
-    private suspend fun connectWebSocket(
-        url: String,
-        headers: Map<String, String>,
-        pinned: String?,
-        opened: ((String) -> Boolean) -> Unit,
-        onText: (String) -> Unit,
-        onBinary: () -> Unit,
-    ) {
-        val socket = AtomicReference<WebSocket?>()
-        val gone = AtomicBoolean()
-        suspendCancellableCoroutine { cont ->
-            // Leaving the page says goodbye; the socket's thread finishes the close handshake on its own.
-            cont.invokeOnCancellation {
-                gone.set(true)
-                socket.get()?.close(1001)
-            }
-            // A thread of its own: the connection blocks it for as long as it's open.
-            thread(name = "owl-ws", isDaemon = true) {
-                try {
-                    val ws = WebSocket.connect(url, headers, pinned)
-                    socket.set(ws)
-                    if (gone.get()) return@thread ws.cancel()
-                    // Handlers send on the main thread; WebSocket writes on a thread of its own.
-                    opened(ws::send)
-                    val closed = ws.listen(onText) { onBinary() }
-                    // Going away (a server restarting) or no code is how a connection ends; anything else says why.
-                    if (closed.code !in setOf(1000, 1001, 1005)) {
-                        throw IOException("the server closed it with ${closed.code}" + closed.reason.ifEmpty { null }?.let { ": $it" }.orEmpty())
-                    }
-                    cont.resume(Unit)
-                } catch (e: Exception) {
-                    // Anything else thrown here would take the launcher down; the source reports it and connects again.
-                    cont.resumeWithException(e as? IOException ?: IOException(e.message ?: e.toString(), e))
-                }
-            }
-        }
-    }
+    internal val webSockets = AtomicInteger()
 
     override fun seal(plain: ByteArray) = SecretBox.seal(plain)
 
     override fun unseal(sealed: ByteArray) = SecretBox.unseal(sealed)
 
     /** Web images and sounds on disk, by the SHA-256 of their URL. */
-    private val fileCache by lazy { File(context.cacheDir, "owl-files") }
+    internal val fileCache by lazy { File(context.cacheDir, "owl-files") }
 
     /** One download per URL at a time: 48 thumbnails from one file ask for each image once. */
-    private val fileLocks = ConcurrentHashMap<String, Mutex>()
+    internal val fileLocks = ConcurrentHashMap<String, Mutex>()
 
     /** When a URL last failed, in elapsed milliseconds, so a widget offline doesn't ask again on every update. */
-    private val fileFailed = ConcurrentHashMap<String, Long>()
+    internal val fileFailed = ConcurrentHashMap<String, Long>()
 
     override suspend fun remoteFile(url: String): File? {
         if (!url.startsWith("https://")) return null
@@ -884,37 +554,14 @@ class WidgetServices(
         }
     }
 
-    /** A file's bytes, or null for anything but a 2xx or a response over [MAX_FILE_BYTES]. */
-    private fun download(url: String): ByteArray? {
-        val connection = openHttp(url, readTimeout = 20_000)
-        try {
-            connection.setRequestProperty("User-Agent", "omarchy-widgets")
-            if (connection.responseCode !in 200..299) return null
-            return connection.inputStream.use { it.readUpTo(MAX_FILE_BYTES + 1) }.takeIf { it.size <= MAX_FILE_BYTES }
-        } finally {
-            connection.disconnect()
-        }
-    }
-
-    /** Deletes the longest-kept files until the cache is under [FILE_CACHE_BYTES]. */
-    private fun pruneFiles() {
-        val files = fileCache.listFiles()?.filter { it.isFile }?.sortedBy { it.lastModified() } ?: return
-        var total = files.sumOf { it.length() }
-        for (f in files) {
-            if (total <= FILE_CACHE_BYTES) break
-            total -= f.length()
-            f.delete()
-        }
-    }
-
     /** What each widget is playing; main thread only. */
-    private val players = HashMap<Any, MediaPlayer>()
+    internal val players = HashMap<Any, MediaPlayer>()
 
     /** Spoken or played like media: it follows the media volume, and other audio ducks under it. */
-    private val soundAttributes by lazy {
+    internal val soundAttributes by lazy {
         AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build()
     }
-    private val soundFocus by lazy {
+    internal val soundFocus by lazy {
         AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK).setAudioAttributes(soundAttributes).build()
     }
 
@@ -957,108 +604,6 @@ class WidgetServices(
         }
     }
 
-    /**
-     * By an `android.apps` key, which opens that copy in its own profile, or by package, the launcher's own profile's copy.
-     * Counts like an open from the drawer, for the search's ranking and the recent apps.
-     */
-    private fun openAndroidApp(arg: String) {
-        val apps = runtime.androidApps
-        val app = apps.apps.firstOrNull { it.key == arg } ?: apps.apps.firstOrNull { it.component.packageName == arg && it.profile == null }
-        if (app != null) {
-            runtime.usage.record("a:" + app.key)
-            apps.open(app)
-            return
-        }
-        context.packageManager.getLaunchIntentForPackage(arg)?.let { context.startActivity(it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION)) }
-    }
-
-    /**
-     * open(key): an app from `android.recent` or `android.agents`, or an `android.apps` key, opened as from the drawer: the
-     * drawer, or a panel open in its place or from the top, closes, and the bar's text goes.
-     */
-    private fun openApp(key: String) {
-        offered[key]?.let { (menu, s) -> return menu.open(s) }
-        val hit = hitOf(key) ?: return
-        appHandlers?.launch?.invoke(hit) ?: hit.open(runtime)
-    }
-
-    /** appAction(word, key): the drawer's long-press menu entry [word] for the app [key], as `android.drawer` lists them. */
-    private fun appAction(
-        word: String,
-        key: String,
-    ) {
-        val handlers = appHandlers ?: return
-        // A shortcut from shortcuts(...): pinning is all its + in the drawer's menu does.
-        offered[key]?.let { (menu, s) ->
-            if (word == "pin") menu.pin(s)
-            return
-        }
-        hitOf(key)?.act(word, handlers)
-    }
-
-    /** Linux as `android.drawer` says it: "installed", "installing" (the drawer's offer says so) or "missing". */
-    private fun linuxWord(state: LinuxState) =
-        when (state) {
-            LinuxState.Installed -> "installed"
-            is LinuxState.Installing -> "installing"
-            else -> "missing"
-        }
-
-    /** The drawer's app with [key], as `android.drawer` and `android.recent` give it, or an `android.apps` key. */
-    private fun hitOf(key: String): AppHit? {
-        val apps = allApps(runtime)
-        return apps.firstOrNull { it.key == key } ?: apps.firstOrNull { it.key == "a:$key" }
-    }
-
-    /** workApps("pause"), workApps("resume") or workApps("toggle"): the drawer's switch for work apps. */
-    private fun workApps(word: String) {
-        val apps = runtime.androidApps
-        if (apps.workProfiles.isEmpty()) return
-        apps.pauseWork(
-            when (word) {
-                "pause" -> true
-                "resume" -> false
-                else -> apps.workProfiles.none { apps.paused(it) }
-            },
-        )
-    }
-
-    /**
-     * ask(text) or ask(text, bin): a terminal with the agent answering [prompt], as the prompt bar sends it: the
-     * default agent, or the installed one called [bin]. With no agent installed, the agents settings instead.
-     */
-    private fun ask(
-        prompt: String,
-        bin: String?,
-    ) {
-        val p = prompt.trim()
-        if (p.isEmpty()) return
-        val agents = runtime.agents
-        val agent = bin?.let { b -> agents.installed.firstOrNull { it.bin == b } } ?: agents.default
-        if (agent == null) return runtime.showCodingAgents()
-        runtime.terminal("${agentInvocation(agent.bin, p)}; exec bash", agent.name, agent)
-    }
-
-    private fun copy(text: String) {
-        context.copyText("widget", text)
-        // Android 13+ confirms copies itself.
-        if (Build.VERSION.SDK_INT < 33) Toast.makeText(context, R.string.widgets_copied, Toast.LENGTH_SHORT).show()
-    }
-
-    /** share(text): Android's share sheet, to send the text to any app. */
-    private fun share(text: String) {
-        context.shareText(text)
-    }
-
-    /** notify(title, text): an Android notification that opens the home screen. Needs the notification permission. */
-    private fun notify(
-        title: String,
-        text: String?,
-    ) {
-        if (!context.postNotification(NOTIFY_CHANNEL, context.getString(R.string.widgets_notify_channel), title, text)) {
-            Log.w("widgets", "notify: notifications are off for the launcher")
-        }
-    }
 }
 
 /** A widget's request after a redirect. */
@@ -1091,8 +636,8 @@ internal fun redirect(
 }
 
 /** An embedded sound, `asset x = base64"..."`, for MediaPlayer. */
-private class BytesSource(
-    private val bytes: ByteArray,
+internal class BytesSource(
+    internal val bytes: ByteArray,
 ) : MediaDataSource() {
     override fun getSize() = bytes.size.toLong()
 

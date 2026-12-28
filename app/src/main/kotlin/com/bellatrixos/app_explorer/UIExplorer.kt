@@ -62,7 +62,7 @@ import java.util.HashSet
 import java.util.Stack
 
 /** The installed Linux home, at the proot path the guest calls /root. */
-private fun linuxHome(context: Context): File? =
+internal fun linuxHome(context: Context): File? =
     (context.applicationContext as? App)?.runtime?.proot?.home?.takeIf { it.isDirectory }
 
 /** Fragment penjelajah berkas. */
@@ -70,9 +70,9 @@ class UIExplorer : UIFragment(), BackPressHandler {
     companion object {
         @JvmField var o1: Boolean = true
 
-        private const val GUEST_PREFIX = "guest:"
-        private const val GUEST_FILES = GUEST_PREFIX + "files"
-        private const val GUEST_SEPARATOR = "\u001f"
+        internal const val GUEST_PREFIX = "guest:"
+        internal const val GUEST_FILES = GUEST_PREFIX + "files"
+        internal const val GUEST_SEPARATOR = "\u001f"
 
         /** Encodes a guest Files request in the one string argument the window system carries. */
         fun filesArg(path: String?): String = GUEST_FILES + GUEST_SEPARATOR + path.orEmpty()
@@ -115,9 +115,9 @@ class UIExplorer : UIFragment(), BackPressHandler {
     @JvmField var C0: String? = null
 
     /** Set when this Explorer instance hosts the ported guest Files instead of the legacy browser. */
-    private var guestPath: String? = null
-    private lateinit var guestRuntime: Runtime
-    private var guestClosing = false
+    internal var guestPath: String? = null
+    internal lateinit var guestRuntime: Runtime
+    internal var guestClosing = false
 
     @JvmField val N0: Window = Window(0)
     @JvmField val U0: Stack<File> = Stack()
@@ -218,75 +218,6 @@ class UIExplorer : UIFragment(), BackPressHandler {
     override fun onDetach() {
         A()
         super.onDetach()
-    }
-
-    /** Replaces the legacy file browser with the ported guest Files inside this RunaForma window. */
-    private fun installGuest(view: View, raw: String) {
-        guestClosing = false
-        val parts = raw.split(GUEST_SEPARATOR, limit = 2)
-        guestPath = parts.getOrNull(1)?.takeIf { it.isNotEmpty() }
-        guestRuntime = (requireContext().applicationContext as? App)?.runtime ?: return
-
-        val floating = B0 ?: return
-        val title = A0 ?: return
-        val path = guestPath
-        title.setTitle(
-            getString(R.string.guest_files_title),
-        )
-
-        view.findViewById<View>(R.id.explorer_top_navigation)?.visibility = View.GONE
-        I0?.visibility = View.GONE
-        O0?.visibility = View.GONE
-        P0?.visibility = View.GONE
-        x0?.visibility = View.GONE
-        h1?.visibility = View.GONE
-        L0?.visibility = View.GONE
-        M0?.visibility = View.GONE
-        Y0?.visibility = View.GONE
-        Z0?.visibility = View.GONE
-        Q0?.visibility = View.GONE
-        R0?.visibility = View.GONE
-        S0?.visibility = View.GONE
-        T0?.visibility = View.GONE
-
-        val compose = view.findViewById<ComposeView>(R.id.guest_compose_host) ?: return
-        compose.visibility = View.VISIBLE
-        compose.setViewTreeLifecycleOwner(viewLifecycleOwner)
-        compose.setViewTreeSavedStateRegistryOwner(viewLifecycleOwner as SavedStateRegistryOwner)
-
-        val focusResize =
-            object : FloatingLayout.OnAppFocusListener, Window.OnResizeStateChangeListener {
-                override fun a() {
-                    view.bringToFront()
-                    j0(true)
-                    J0?.d(this@UIExplorer)
-                    floating.setFocusState(true)
-                }
-
-                override fun b(i2: Int) {
-                    WindowSize.d(view, floating, N0)
-                    WindowSize.f(floating, title, i2)
-                    WindowSize.g(i2, "UIExplorer", F0)
-                }
-            }
-        N0.f4870e = focusResize
-        floating.setOnFocusListener(focusResize)
-        title.setResizeBtnListener { WindowSize.c(N0) }
-        title.setMinimizeBtnListener { J0?.A(tag ?: "") }
-        title.setCloseBtnListener { closeGuest() }
-
-        val runtime = guestRuntime
-        compose.setContent {
-            CompositionLocalProvider(LocalActivityResultRegistryOwner provides requireActivity()) {
-                FilesScreen(runtime, path ?: "/root", onExit = ::closeGuest)
-            }
-        }
-    }
-
-    private fun closeGuest() {
-        if (guestClosing) return
-        guestClosing = true
-        p0()
     }
 
     fun A() {
@@ -591,17 +522,6 @@ class UIExplorer : UIFragment(), BackPressHandler {
         selectNav(i2)
     }
 
-    /** Selects a navigation row by its stable id, never by its list position. */
-    private fun selectNav(id: Int) {
-        val navigationAdapter = K0 ?: return
-        for (i3 in navigationAdapter.z.indices) {
-            if (navigationAdapter.z[i3].f4689a == id) {
-                navigationAdapter.B(i3)
-                return
-            }
-        }
-    }
-
     fun y0(str: String) {
         val file = File(str)
         H0 = file
@@ -761,7 +681,7 @@ class UIExplorer : UIFragment(), BackPressHandler {
 
 // --- helper classes (file-private, within app_explorer) ---
 
-private class ExplorerFocusResizeListener(
+internal class ExplorerFocusResizeListener(
     val explorer: UIExplorer,
     val view: View
 ) : Window.OnResizeStateChangeListener, FloatingLayout.OnAppFocusListener {
@@ -781,7 +701,7 @@ private class ExplorerFocusResizeListener(
     }
 }
 
-private class ExplorerRunnable(
+internal class ExplorerRunnable(
     val v: UIExplorer,
     val u: Int,
     val view: View? = null,
@@ -805,7 +725,7 @@ private class ExplorerRunnable(
         }
     }
 
-    private fun applyPathTruncation() {
+    internal fun applyPathTruncation() {
         val uIExplorer2 = v
         val edit = uIExplorer2.Y0 ?: return
         val width = edit.width - (edit.paddingEnd * 2)
@@ -850,7 +770,7 @@ private class ExplorerRunnable(
         edit.setText(truncated)
     }
 
-    private fun initAsync(root: View?) {
+    internal fun initAsync(root: View?) {
         val uIExplorer3 = v
         val rootView = root ?: return
         val prefs = SharedPrefs.f4755a
@@ -897,7 +817,7 @@ private class ExplorerRunnable(
         AppExecutors.c().post { uIExplorer3.setupAfterInit(rootView, showSide) }
     }
 
-    private fun loadHomeDrives() {
+    internal fun loadHomeDrives() {
         val uIExplorer = v
         val arrayList2 = uIExplorer.X0
         arrayList2.clear()
@@ -988,7 +908,7 @@ private class ExplorerRunnable(
     }
 }
 
-private class ExplorerLoadRunnable(
+internal class ExplorerLoadRunnable(
     val explorer: UIExplorer,
     val file: File,
     val i2: Int
@@ -1028,7 +948,7 @@ private class ExplorerLoadRunnable(
     }
 }
 
-private class ExplorerListResultRunnable(
+internal class ExplorerListResultRunnable(
     val explorer: UIExplorer,
     val list: ArrayList<FileMeta>
 ) : Runnable {
@@ -1044,7 +964,7 @@ private class ExplorerListResultRunnable(
     }
 }
 
-private class ExplorerClick(val explorer: UIExplorer, val u: Int) : View.OnClickListener {
+internal class ExplorerClick(val explorer: UIExplorer, val u: Int) : View.OnClickListener {
     override fun onClick(view: View) {
         when (u) {
             0 -> explorer.p0()
@@ -1085,7 +1005,7 @@ private class ExplorerClick(val explorer: UIExplorer, val u: Int) : View.OnClick
     }
 }
 
-private class ExplorerEnterPressed(val explorer: UIExplorer) : Navigation.OnEnterPressedListener {
+internal class ExplorerEnterPressed(val explorer: UIExplorer) : Navigation.OnEnterPressedListener {
     override fun f(str: String) {
         // Navigasi manual lewat address bar: coba buka path.
         try {
@@ -1095,17 +1015,17 @@ private class ExplorerEnterPressed(val explorer: UIExplorer) : Navigation.OnEnte
     }
 }
 
-private class ExplorerEmptyPress(val explorer: UIExplorer) : FilesRecyclerView.OnEmptyPressListener {
+internal class ExplorerEmptyPress(val explorer: UIExplorer) : FilesRecyclerView.OnEmptyPressListener {
     override fun a() {
         explorer.u0?.requestFocus()
     }
 }
 
-private class ExplorerEmptyLongPress(val explorer: UIExplorer) : FilesRecyclerView.OnEmptyLongPressListener {
+internal class ExplorerEmptyLongPress(val explorer: UIExplorer) : FilesRecyclerView.OnEmptyLongPressListener {
     override fun e(iArr: IntArray) = ExplorerMenu.forEmpty(explorer, iArr)
 }
 
-private class ExplorerContextMenu(val explorer: UIExplorer) :
+internal class ExplorerContextMenu(val explorer: UIExplorer) :
     com.bellatrixos.app_explorer.files.interfaces.OnContextMenuListener<Any> {
     override fun d(iArr: IntArray, obj: Any) {
         val meta = obj as? FileMeta ?: return
@@ -1113,7 +1033,7 @@ private class ExplorerContextMenu(val explorer: UIExplorer) :
     }
 }
 
-private class ExplorerItemCountListener(val explorer: UIExplorer) : FileAdapter.OnItemAddRemoveListener {
+internal class ExplorerItemCountListener(val explorer: UIExplorer) : FileAdapter.OnItemAddRemoveListener {
     override fun b(i2: Int) {
         if (explorer.G0 != null) {
             explorer.l1?.a(Files.f4681h, i2)
@@ -1121,7 +1041,7 @@ private class ExplorerItemCountListener(val explorer: UIExplorer) : FileAdapter.
     }
 }
 
-private class ExplorerNavClick(val explorer: UIExplorer) : NavigationAdapter.OnItemClickListener {
+internal class ExplorerNavClick(val explorer: UIExplorer) : NavigationAdapter.OnItemClickListener {
     override fun c(str: String?, i2: Int, i3: Int) {
         when (i2) {
             0, 7 -> explorer.C0()
@@ -1137,7 +1057,7 @@ private class ExplorerNavClick(val explorer: UIExplorer) : NavigationAdapter.OnI
     }
 }
 
-private class ExplorerInflateListener(val explorer: UIExplorer, val type: Int) : ViewStub.OnInflateListener {
+internal class ExplorerInflateListener(val explorer: UIExplorer, val type: Int) : ViewStub.OnInflateListener {
     override fun onInflate(stub: ViewStub, inflated: View) {
         if (type == 0) {
             // Footer/picker inflate: perilaku detail bergantung pada komponen picker

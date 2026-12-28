@@ -405,29 +405,7 @@ class MainActivity : AppCompatActivity(), MainActivityIn, OnVolumeChangeListener
     }
 
     override fun M(str: String, item: StartMenuItem?, str2: String) {
-        // The terminal never opens a placeholder tile: focus the one already open, or launch foot.
-        if (str == "UITerminal") {
-            openOrFocusTerminal()
-            return
-        }
-        // Guest .desktop entries (including installed coding agents) live in the same drawer
-        // as every other app. They open through the one runtime, never a separate screen.
-        if (str.startsWith(LINUX_APP_PREFIX)) {
-            openLinuxApp(str.removePrefix(LINUX_APP_PREFIX))
-            return
-        }
-        // A coding-agent taskbar entry is a window tag, not an installed Android package.
-        if (str.startsWith(LINUX_AGENT_TAG_PREFIX) || str.startsWith(LINUX_APP_TAG_PREFIX)) {
-            c0(str, null)
-            return
-        }
-        val callbackA = { s: String -> IntentApps.b(this.W ?: this, s, item, this) }
-        val callbackB = { s1: String, s2: String? -> c0(s1, s2) }
-        if (AppsDatabase.b.containsKey(str)) {
-            callbackB(str, str2)
-        } else {
-            callbackA(str)
-        }
+        openStartMenuEntry(str, item, str2)
     }
 
     override fun N() {
@@ -463,60 +441,7 @@ class MainActivity : AppCompatActivity(), MainActivityIn, OnVolumeChangeListener
     }
 
     override fun R(z: Boolean) {
-        val handler: Handler
-        val runnable: Runnable
-        var i2: Int
-        var strA: String
-        this.b0 = z
-        val taskBarAdapter = this.t0!!
-        if (!z || Windows.b == -1) {
-            Windows.b = TaskBarDB.a(TaskBarAdapter.J)
-        } else {
-            i2 = Windows.b
-            if (i2 >= 0) {
-                val list = taskBarAdapter.D
-                strA = if (i2 >= list.size) "" else (list[i2] as TaskBarItem).a() ?: ""
-            } else {
-                strA = ""
-            }
-            TaskBarAdapter.J = strA
-        }
-        val taskBarAdapter2 = this.t0!!
-        val recyclerView = this.u0
-        if (recyclerView != null) {
-            if (z) {
-                val itemTouchHelper = ItemTouchHelper(HorizontalDragCallback(taskBarAdapter2))
-                taskBarAdapter2.C = itemTouchHelper
-                itemTouchHelper.attachToRecyclerView(recyclerView)
-            } else {
-                val itemTouchHelper2 = taskBarAdapter2.C as? ItemTouchHelper
-                if (itemTouchHelper2 != null) {
-                    itemTouchHelper2.attachToRecyclerView(null)
-                    taskBarAdapter2.C = null
-                }
-            }
-        }
-        val mainActivity = this.W!!
-        val taskbarBtn = this.v0!!
-        if (TaskBar.f4802a == null) {
-            TaskBar.f4802a = AnimationUtils.loadAnimation(mainActivity, R.anim.taskbar_rearrange_check)
-        }
-        if (z) {
-            handler = Handler(Looper.getMainLooper())
-            runnable = Runnable {
-                val animation = TaskBar.f4802a
-                taskbarBtn.startAnimation(animation)
-                taskbarBtn.setIcon(R.drawable.img_app_start_check)
-            }
-        } else {
-            handler = Handler(Looper.getMainLooper())
-            runnable = Runnable {
-                val animation2 = TaskBar.f4802a
-                taskbarBtn.startAnimation(animation2)
-                taskbarBtn.setIcon(StartMenu.f4781f)
-            }
-        }
-        handler.postDelayed(runnable, 500L)
+        updateTaskbarSelection(z)
     }
 
     override fun S() {
@@ -541,26 +466,7 @@ class MainActivity : AppCompatActivity(), MainActivityIn, OnVolumeChangeListener
     }
 
     override fun W(bitmap: Bitmap?) {
-        val wallpaperVideoManager = this.l1
-        if (wallpaperVideoManager != null) {
-            wallpaperVideoManager.f4844a.release()
-            wallpaperVideoManager.b.release()
-            this.l1 = null
-        }
-        // The picked picture goes to the phone's wallpaper; home then draws that, not a RunaForma copy.
-        if (bitmap != null) (application as? App)?.runtime?.themes?.setSystemWallpaper(bitmap)
-        applySystemWallpaper()
-        StartMenu.f4780e?.a(true)
-        val actionCenter = this.e1
-        if (actionCenter != null) {
-            actionCenter.q = true
-            actionCenter.g.setImageBitmap(null)
-        }
-        val widgetCenter = this.f1
-        if (widgetCenter != null) {
-            widgetCenter.p = true
-            widgetCenter.f4821e.setImageBitmap(null)
-        }
+        applyWallpaperBitmap(bitmap)
     }
 
     /**
@@ -583,39 +489,11 @@ class MainActivity : AppCompatActivity(), MainActivityIn, OnVolumeChangeListener
     }
 
     override fun X(i2: Int, i3: Int) {
-        val imageView = this.y0 ?: return
-        if (i3 == 0) return
-        val i5 = ((i2 * 100.0f) / i3).toInt()
-        val i4 = if (i5 < 45) {
-            R.drawable.ui_tb_speaker_1_24_regular
-        } else {
-            if (i5 > 50 && i5 < 65) R.drawable.ui_tb_speaker_2_24_regular else R.drawable.ui_tb_speaker_3_24_regular
-        }
-        imageView.setImageResource(i4)
-        UIVolume.f4911a = i5
+        updateVolumeIcon(i2, i3)
     }
 
     override fun Y(i2: Int) {
-        val mainActivity = this.W!!
-        val i3 = this.V
-        val coordinatorLayout = this.I0!!
-        val recyclerView = this.D0!!
-        if (i3 != 2) {
-            Toast.makeText(mainActivity, mainActivity.getString(R.string.toast_supports_only_landscape), 0).show()
-            return
-        }
-        val gridLayoutManager = recyclerView.layoutManager as? GridLayoutManager
-        if (gridLayoutManager != null) {
-            gridLayoutManager.spanCount = i2
-            recyclerView.requestLayout()
-        } else {
-            recyclerView.layoutManager = GridLayoutManager(mainActivity, i2)
-        }
-        val layoutParams = coordinatorLayout.layoutParams as ConstraintLayout.LayoutParams
-        layoutParams.width = mainActivity.resources.getDimensionPixelSize(R.dimen.start_menu_padding_edges) +
-            (mainActivity.resources.getDimensionPixelSize(R.dimen.start_menu_app_layout_width) * i2)
-        coordinatorLayout.layoutParams = layoutParams
-        StartMenu.f4780e?.a(true)
+        applyLandscapeSplit(i2)
     }
 
     override fun Z(z: Boolean) {
@@ -708,18 +586,7 @@ class MainActivity : AppCompatActivity(), MainActivityIn, OnVolumeChangeListener
     }
 
     override fun b(str: String, drawable: BitmapDrawable?) {
-        IconManager.a(this.W ?: this, drawable, str, SaveCallback { str2, z ->
-            if (!z) return@SaveCallback
-            val startMenuAdapter = this.M0
-            val desktopAdapter = this.p0
-            val installedAppC = InstalledAppsDB.c(str)
-            if (installedAppC != null) {
-                installedAppC.i(str2)
-                InstalledAppsDB.e(str, installedAppC)
-            }
-            startMenuAdapter?.G(str)
-            desktopAdapter?.E(str)
-        })
+        updateAppIcon(str, drawable)
     }
 
     override fun b0(i2: Int) {
@@ -728,34 +595,7 @@ class MainActivity : AppCompatActivity(), MainActivityIn, OnVolumeChangeListener
     }
 
     override fun c0(str: String, rawExtra: String?) {
-        // App drawer, taskbar, pinned shortcut and start menu all come through here.
-        // MainActivity.M has a non-null extra, so "no file" arrives as "". Windows treat any extra as a file to open:
-        // Music tried to play "" and Photos looked for it ("Failed to open file", "File not found").
-        val str2 = rawExtra?.takeIf { it.isNotEmpty() }
-        if (str == "UITerminal") {
-            openOrFocusTerminal()
-            return
-        }
-        if (str.startsWith(LINUX_APP_PREFIX)) {
-            openLinuxApp(str.removePrefix(LINUX_APP_PREFIX))
-            return
-        }
-        val bottomSheetBehavior = this.U0
-        if (bottomSheetBehavior?.state == BottomSheetBehavior.STATE_EXPANDED) {
-            hideStartMenu()
-        }
-        val zEquals = "UIExplorer" == str
-        val zEquals2 = Objects.equals(str2, this.p1)
-        if (!zEquals || UIPermissions.a(this)) {
-            windowsCall("h", this.W, str, this.t0, str2, this.o1, zEquals2)
-            return
-        }
-        val packageName = packageName
-        if (Build.VERSION.SDK_INT >= 30) {
-            UIPermissions.b(this.s1, this, packageName)
-        } else {
-            ActivityCompat.requestPermissions(this, arrayOf("android.permission.READ_EXTERNAL_STORAGE", "android.permission.WRITE_EXTERNAL_STORAGE"), 100)
-        }
+        openShortcut(str, rawExtra)
     }
 
     /** Hides the Start Menu and its touch-consuming overlay. */
@@ -781,25 +621,7 @@ class MainActivity : AppCompatActivity(), MainActivityIn, OnVolumeChangeListener
     }
 
     override fun e(file: File?, file2: File?) {
-        if (file == null || file2 == null) return
-        if (this.l1 == null) {
-            val front = findViewById<PlayerView>(R.id.playerWallpaper)
-            val back = findViewById<PlayerView>(R.id.playerWallpaperBlur)
-            this.m1 = front
-            this.l1 = WallpaperVideoManager(this.W ?: this, front, back)
-        }
-        val wallpaperVideoManager = this.l1 ?: return
-        val uriFromFile = Uri.fromFile(file)
-        val uriFromFile2 = Uri.fromFile(file2)
-        val mediaItemA = MediaItem.fromUri(uriFromFile)
-        val mediaItemA2 = MediaItem.fromUri(uriFromFile2)
-        val player = wallpaperVideoManager.f4844a
-        val player2 = wallpaperVideoManager.b
-        player.setMediaItem(mediaItemA)
-        player2.setMediaItem(mediaItemA2)
-        player.prepare()
-        player2.prepare()
-        wallpaperVideoManager.a()
+        setLiveWallpaper(file, file2)
     }
 
     override fun e0(): Any? {
@@ -815,46 +637,11 @@ class MainActivity : AppCompatActivity(), MainActivityIn, OnVolumeChangeListener
     }
 
     override fun h(str: String, str2: String) {
-        val textClock = this.G0 ?: return
-        if (str.isNotEmpty()) {
-            SharedPrefs.f4755a?.edit()?.putString("system_date_format", str)?.apply()
-        }
-        if (str2.isNotEmpty()) {
-            SharedPrefs.f4755a?.edit()?.putString("system_clock_format", str2)?.apply()
-        }
-        var s1 = str
-        if (s1.isEmpty()) s1 = Global.z ?: "dd-MM-yyyy"
-        var s2 = str2
-        if (s2.isEmpty()) s2 = Global.y ?: "hh:mm a"
-        TaskBar.c(textClock, s1, s2)
+        updateDateTimeFormat(str, str2)
     }
 
     override fun i(i2: Int) {
-        val mainActivity = this.W ?: return
-        val linearLayout = this.A0 ?: return
-        for (idx in 0 until linearLayout.childCount) {
-            val childAt = linearLayout.getChildAt(idx)
-            if (childAt.id == R.id.taskbar_search_icon_n_label || childAt.id == R.id.taskbar_search_icon || childAt.id == R.id.taskbar_search_box) {
-                linearLayout.removeView(childAt)
-                break
-            }
-        }
-        val layoutInflaterFrom = LayoutInflater.from(mainActivity)
-        val i3 = when (i2) {
-            1 -> R.layout.taskbar_search_icon
-            2 -> R.layout.taskbar_search_icon_n_label
-            3 -> R.layout.taskbar_search_box
-            else -> -1
-        }
-        val viewInflate = if (i3 != -1) layoutInflaterFrom.inflate(i3, linearLayout, false) else null
-        if (viewInflate != null) {
-            try {
-                val clickListener = com.bellatrixos.searchapp.SearchClick(this, 0)
-                @Suppress("UNCHECKED_CAST")
-                viewInflate.setOnClickListener(clickListener as? View.OnClickListener)
-            } catch (_: Throwable) {}
-            linearLayout.addView(viewInflate, 1)
-        }
+        updateTaskbarSearchStyle(i2)
     }
 
     override fun i0(): ViewGroup? {
@@ -879,67 +666,11 @@ class MainActivity : AppCompatActivity(), MainActivityIn, OnVolumeChangeListener
     }
 
     override fun k0(str: String) {
-        val fragmentManager = this.a0 ?: return
-        val viewGroup = this.h0 ?: return
-        val uIExplorer = UIExplorer()
-        val bundle = Bundle()
-        bundle.putString("path", str)
-        uIExplorer.arguments = bundle
-        val view = View(viewGroup.context)
-        view.layoutParams = FrameLayout.LayoutParams(-1, -1)
-        view.setBackgroundColor(0)
-        view.isClickable = true
-        view.isFocusable = true
-        view.tag = "overlay_picker"
-        view.setOnClickListener(SoundSettingsClick(2))
-        viewGroup.addView(view)
-        val fragmentTransactionD = fragmentManager.beginTransaction()
-        if (!uIExplorer.isAdded) {
-            fragmentTransactionD.setCustomAnimations(R.anim.app_anim_open, 0, R.anim.app_anim_open, 0)
-            fragmentTransactionD.replace(R.id.apps_window, uIExplorer, "UIExplorer::::" + System.currentTimeMillis())
-        }
-        if (fragmentManager.isStateSaved) {
-            fragmentTransactionD.commitAllowingStateLoss()
-        } else {
-            fragmentTransactionD.commit()
-        }
-        fragmentManager.executePendingTransactions()
-        val view2 = uIExplorer.c0
-        view2?.bringToFront()
+        openExplorerAt(str)
     }
 
     override fun l(z: Boolean) {
-        val mainActivity = this.W
-        val imageView = this.X0
-        val relativeLayout = this.r0
-        val imageView2 = this.d0
-        if (z) {
-            try {
-                val cls = Class.forName("androidx.media3.exoplayer.audio.h")
-                val ctor = cls.constructors.firstOrNull { it.parameterCount == 5 }
-                val r = ctor?.newInstance(imageView2, mainActivity, relativeLayout, imageView, 2) as? Runnable
-                if (r != null) AppExecutors.d().execute(r)
-            } catch (_: Throwable) {}
-        } else {
-            val bitmap = UIBlurImage.f4886a
-            if (bitmap != null) {
-                bitmap.recycle()
-                UIBlurImage.f4886a = null
-            }
-            imageView?.let { iv ->
-                iv.animate().alpha(0.0f).setDuration(1000L).withEndAction(com.bellatrixos.startmenu.StartMenuIconUpdate(iv, 1)).start()
-            }
-            val uIFragment = Windows.f4882e
-            uIFragment?.i0(false)
-        }
-        Global.b = z
-        StartMenu.f4780e?.a(z)
-        SharedPrefs.f4755a?.edit()?.putBoolean("system_ui_blur", z)?.apply()
-        val actionCenter = this.e1
-        if (actionCenter != null) {
-            actionCenter.q = true
-            actionCenter.g.setImageBitmap(null)
-        }
+        updateWallpaperEffect(z)
     }
 
     override fun l0(): Any? {
@@ -947,25 +678,7 @@ class MainActivity : AppCompatActivity(), MainActivityIn, OnVolumeChangeListener
     }
 
     override fun m0(item: DesktopItem?) {
-        val desktopItem = item ?: return
-        val mainActivity = this.W ?: return
-        val desktopAdapter = this.p0 ?: return
-        val path = desktopItem.a() ?: ""
-        if (!path.contains("Bellatrix/Desktop")) {
-            desktopAdapter.C(path)
-            return
-        }
-        val fileOperationsC = FileOperations.c(mainActivity)
-        val strA = path
-        val strB = desktopItem.b() ?: ""
-        val file = File(strA)
-        fileOperationsC.f(fileOperationsC.f4924a.getString(R.string.msg_files_title_delete), strB)
-        // The callbacks are set before the delete starts, so a fast delete can't finish with nobody listening.
-        fileOperationsC.c = com.bellatrixos.desktop.DesktopFileResult(desktopAdapter, desktopItem)
-        fileOperationsC.f4925d = com.bellatrixos.desktop.DesktopFileResult(desktopAdapter, desktopItem)
-        // The deleter closes the progress dialog and reports back; the old reflective lookup of a class that
-        // doesn't exist left the file in place and the dialog open.
-        FileOperations.f4923i?.execute(com.bellatrixos.windows.files.operations.FileListTask(fileOperationsC, listOf(file), 0))
+        handleDesktopItemAction(item)
     }
 
     override fun n() {
@@ -973,60 +686,11 @@ class MainActivity : AppCompatActivity(), MainActivityIn, OnVolumeChangeListener
     }
 
     override fun n0(item: DesktopItem?) {
-        val desktopItem = item ?: return
-        val iC = desktopItem.c()
-        if (iC == 0) {
-            c0("UIExplorer", null)
-            return
-        }
-        if (iC == 1) {
-            M(desktopItem.a() ?: "", null, "")
-        } else if (iC == 2) {
-            FileIntent.b(this.W ?: this, File(desktopItem.a() ?: ""), FileIntent.AppLauncher { tag, extra -> c0(tag, extra) })
-        } else if (iC == 3) {
-            c0("UIExplorer", desktopItem.a())
-        }
+        openDesktopShortcut(item)
     }
 
     override fun o(i2: Int) {
-        this.U?.visibility = 0
-        if (this.c0) {
-            z0(i2)
-            this.T0?.u = i2
-        } else {
-            this.O0?.a()
-            val bottomSheetCallbackB = StartMenu.b(this.U!!, StartMenuSetupTask(this, i2, 0), this.S0!!, this.v0!!)
-            this.Z0?.let { this.U0?.removeBottomSheetCallback(it) }
-            this.Z0 = bottomSheetCallbackB
-            this.U0?.addBottomSheetCallback(bottomSheetCallbackB)
-        }
-        val taskbarBtn = this.v0 ?: return
-        val bottomSheetBehavior = this.U0 ?: return
-        val startMenuViews = this.S0 ?: return
-        if (bottomSheetBehavior.state != BottomSheetBehavior.STATE_HIDDEN && StartMenu.f4779d == i2) {
-            bottomSheetBehavior.state = BottomSheetBehavior.STATE_HIDDEN
-            return
-        }
-        val z = i2 == 0
-        startMenuViews.f4795i.visibility = if (z) 4 else 0
-        startMenuViews.f4794h.visibility = if (z) 0 else 4
-        val frameLayout = startMenuViews.f4796k
-        if (z) {
-            frameLayout.setBackgroundResource(R.drawable.app_startmenu_dialog_bg_header)
-        } else {
-            frameLayout.background = null
-        }
-        val i3 = if (z && !StartMenu.c) 8 else 0
-        val editText = startMenuViews.f4793f
-        editText.visibility = i3
-        taskbarBtn.isActivated = z
-        StartMenu.f4778a = y0()
-        bottomSheetBehavior.state = BottomSheetBehavior.STATE_EXPANDED
-        if (Global.m) {
-            editText.requestFocus()
-        }
-        StartMenu.f4779d = i2
-        // No advertising slot in the Start Menu any more.
+        showStartMenuPage(i2)
     }
 
     override fun onCreate(bundle: Bundle?) {
@@ -1100,15 +764,7 @@ class MainActivity : AppCompatActivity(), MainActivityIn, OnVolumeChangeListener
 
     override fun onResume() {
         super.onResume()
-        asks.resumed((application as App).runtime)
-        if (Global.c != 0 && this.V == 2) {
-            val view = this.Y
-            if (this.V == 2) {
-                Navigation.a(Global.f4837d, view!!, Global.g)
-            }
-        }
-        val wallpaperVideoManager = this.l1
-        wallpaperVideoManager?.a()
+        returnToDesktop()
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
@@ -1139,24 +795,7 @@ class MainActivity : AppCompatActivity(), MainActivityIn, OnVolumeChangeListener
         BrowserPages.started(false)
         runtime.screenStopped()
         super.onStop()
-        val volumeObserver = this.r1
-        try {
-            volumeObserver?.let { vo -> vo.resolver.unregisterContentObserver(vo) }
-        } catch (_: Throwable) {}
-        val networkMonitor = this.k0
-        if (networkMonitor != null) {
-            val connectivityManager = networkMonitor.f4909a
-            if (connectivityManager != null) {
-                try {
-                    connectivityManager.unregisterNetworkCallback(networkMonitor.b)
-                    networkMonitor.c = false
-                } catch (_: Throwable) {}
-            }
-        }
-        val batteryReceiver = this.q1
-        if (batteryReceiver != null) {
-            try { unregisterReceiver(batteryReceiver) } catch (_: Throwable) {}
-        }
+        leaveDesktop()
     }
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
@@ -1172,107 +811,15 @@ class MainActivity : AppCompatActivity(), MainActivityIn, OnVolumeChangeListener
     }
 
     override fun p(fragment: UIFragment?) {
-        val uIFragment = fragment ?: return
-        val taskBarAdapter = this.t0
-        val removing = fragmentBool(uIFragment, "G")
-        if (!uIFragment.isAdded || removing) {
-            return
-        }
-        val idx = TaskBarDB.a(Windows.taskTag(uIFragment) ?: "")
-        val visible = if (fragmentBool(uIFragment, "t")) true else uIFragment.isVisible
-        if (visible) {
-            // Perilaku taskbar Windows: tekan ikon jendela yang sedang aktif untuk menutupnya.
-            closeWindow(uIFragment)
-            return
-        }
-        if (Windows.b != idx) {
-            if (!visible) {
-                windowsCall("e", Windows.f4881d, uIFragment)
-            }
-            uIFragment.g0()
-            windowsCall("j", 4, taskBarAdapter, uIFragment)
-            return
-        }
-        windowsCall("e", Windows.f4881d, uIFragment)
-        uIFragment.g0()
-        windowsCall("j", 2, taskBarAdapter, uIFragment)
+        updateTaskbarForWindow(fragment)
     }
 
     override fun p0(btn: TaskbarBtn?) {
-        val taskbarBtn = btn ?: return
-        taskbarBtn.setOnBtnClickListener {
-            val mainActivity = this
-            val mainActivity2 = mainActivity.W!!
-            val viewGroup = mainActivity.f0!!
-            var widgetCenter = mainActivity.f1
-            val zY0 = mainActivity.y0()
-            val activityResultLauncher = mainActivity.k1
-            val taskbarBtn2 = taskbarBtn
-            if (widgetCenter == null) {
-                widgetCenter = WidgetCenter(mainActivity2, activityResultLauncher!!)
-                try {
-                    val cls = Class.forName("com.bellatrixos.app_video_player.a")
-                    val ctor = cls.constructors.firstOrNull { it.parameterCount == 2 }
-                    val listener = ctor?.newInstance(1, taskbarBtn2) as? PopupWindow.OnDismissListener
-                    if (listener != null) widgetCenter.setOnDismissListener(listener)
-                } catch (_: Throwable) {}
-            }
-            val i2 = widgetCenter.f4820d
-            val i3 = InsetManager.c
-            if (i2 != i3) {
-                widgetCenter.f4819a.setPadding(i3, InsetManager.f4864a, InsetManager.f4865d, Windows.f4880a + InsetManager.b)
-                widgetCenter.f4820d = InsetManager.c
-            }
-            try {
-                val cls = Class.forName("androidx.media3.exoplayer.audio.g")
-                val ctor = cls.constructors.firstOrNull { it.parameterCount == 3 }
-                val r = ctor?.newInstance(widgetCenter, zY0, 4) as? Runnable
-                if (r != null) AppExecutors.c().postDelayed(r, 480L)
-            } catch (_: Throwable) {}
-            if (!widgetCenter.p && zY0) {
-                widgetCenter.f4821e.animate().alpha(0.09f).setDuration(200L).start()
-            }
-            widgetCenter.showAtLocation(viewGroup, 8388693, 0, 0)
-            try {
-                val cls = Class.forName("com.bellatrixos.taskbar.center_widgets.a")
-                val ctor = cls.constructors.firstOrNull { it.parameterCount == 2 }
-                val r = ctor?.newInstance(widgetCenter, 0) as? Runnable
-                if (r != null) AppExecutors.c().postDelayed(r, 500L)
-            } catch (_: Throwable) {}
-            taskbarBtn2.isActivated = true
-            mainActivity.f1 = widgetCenter
-        }
+        bindTaskbarButton(btn)
     }
 
     override fun q0(z: Boolean) {
-        SharedPrefs.f4755a?.edit()?.putBoolean("start_and_taskbar_has_ui_accent", z)?.apply()
-        Global.c = AccentTheme.tintValue(this)
-        AccentTheme.applyTaskbar(this.r0, z)
-        AccentTheme.applyDrawer(
-            this.L0,
-            this.L0?.findViewById(R.id.startMenuSearchBG),
-            this.L0?.findViewById(R.id.startMenuFooter),
-            z,
-        )
-        AccentTheme.applyPopup(
-            this.e1?.f4809h,
-            z,
-            R.drawable.app_startmenu_dialog_bg,
-            R.drawable.app_startmenu_dialog_border,
-        )
-        AccentTheme.applyPopup(
-            this.g1?.b,
-            z,
-            R.drawable.widget_popup_bg,
-            0,
-        )
-        AccentTheme.applyPopup(
-            this.f1?.c,
-            z,
-            R.drawable.app_startmenu_dialog_bg,
-            R.drawable.app_startmenu_dialog_border,
-        )
-        AccentTheme.applyOpenWindows(this.h0, z)
+        applyTaskbarAccent(z)
     }
 
     override fun r(str: String) {
@@ -1280,16 +827,7 @@ class MainActivity : AppCompatActivity(), MainActivityIn, OnVolumeChangeListener
     }
 
     override fun s(str: String) {
-        val mainActivity = this.W ?: return
-        val fragmentManager = this.a0 ?: return
-        val startMenuAdapter = this.M0
-        val desktopAdapter = this.p0
-        val dialogAppEdit = DialogAppEdit(mainActivity, fragmentManager, str)
-        dialogAppEdit.D = DialogAppEdit.OnItemUpdateListener { _: Boolean ->
-            startMenuAdapter?.G(str)
-            desktopAdapter?.E(str)
-        }
-        dialogAppEdit.show()
+        editInstalledApp(str)
     }
 
     override fun t(view: View?, i2: Int) {
@@ -1304,36 +842,7 @@ class MainActivity : AppCompatActivity(), MainActivityIn, OnVolumeChangeListener
     }
 
     override fun x(i2: Int) {
-        val mainActivity = this.W ?: return
-        val linearLayout = this.A0 ?: return
-        val linearLayout2 = this.B0
-        val coordinatorLayout = this.I0 ?: return
-        var width = 0
-        val drawerParams = coordinatorLayout.layoutParams as ConstraintLayout.LayoutParams
-        if (i2 == 1) {
-            val layoutParams3 = linearLayout.layoutParams as RelativeLayout.LayoutParams
-            layoutParams3.addRule(RelativeLayout.CENTER_HORIZONTAL, 0)
-            linearLayout.layoutParams = layoutParams3
-            // Left taskbar: anchor the app drawer to the bottom-left corner too. Leaving endToEnd
-            // pinned to the parent kept a fixed-width drawer on the right instead of moving it.
-            drawerParams.startToStart = 0
-            drawerParams.endToEnd = ConstraintLayout.LayoutParams.UNSET
-        } else {
-            val layoutParams2 = linearLayout.layoutParams as RelativeLayout.LayoutParams
-            layoutParams2.addRule(RelativeLayout.CENTER_HORIZONTAL, RelativeLayout.TRUE)
-            linearLayout.layoutParams = layoutParams2
-            drawerParams.startToStart = 0
-            drawerParams.endToEnd = 0
-        }
-        coordinatorLayout.layoutParams = drawerParams
-        width = linearLayout2?.width ?: 0
-        val dimensionPixelSize = mainActivity.resources.getDimensionPixelSize(R.dimen.ui_3dp)
-        linearLayout.setPadding(if (i2 == 0) width else 0, dimensionPixelSize, width, dimensionPixelSize)
-        val taW = this.W ?: this
-        val taB0 = this.B0
-        if (taB0 != null) {
-            TaskBar.a(taW, i2, taB0, this.w0, this)
-        }
+        setStartMenuLayout(i2)
     }
 
     fun y0(): Boolean {
@@ -1346,140 +855,7 @@ class MainActivity : AppCompatActivity(), MainActivityIn, OnVolumeChangeListener
     }
 
     fun z0(i2: Int) {
-        if (i2 == 1 && this.N0 == null) {
-            val mainActivity = this.W ?: return
-            val arrayList = this.J0 ?: ArrayList<Any?>()
-            val recyclerView = this.K0 ?: return
-            val startMenuTextWatcher = this.T0 ?: return
-            recyclerView.layoutManager = LinearLayoutManager(mainActivity, RecyclerView.VERTICAL, false)
-            val searchAppAdapter = SearchAppAdapter(mainActivity, arrayList)
-            recyclerView.adapter = searchAppAdapter
-
-            try {
-                @Suppress("UNCHECKED_CAST")
-                searchAppAdapter.F = com.bellatrixos.searchapp.SearchStartItemClick(MainActivityListeners(this), 0) as? com.bellatrixos.context_menu.OnItemClickListener<Any>
-            } catch (_: Throwable) {}
-            try {
-                @Suppress("UNCHECKED_CAST")
-                searchAppAdapter.E = com.bellatrixos.searchapp.SearchResultClick(0, MainActivityListeners(this)) as? com.bellatrixos.context_menu.OnItemClickListener<Any>
-            } catch (_: Throwable) {}
-            try {
-                searchAppAdapter.D = com.bellatrixos.app_notepad.NotepadMenuCallback(StartSearchHintConsumer(this, 0), 2) as? com.bellatrixos.searchapp.OnFilterCompleteListener
-            } catch (_: Throwable) {}
-
-            try {
-                val filter = searchAppAdapter.G as? Filter
-                startMenuTextWatcher.w = filter
-                filter?.filter("")
-            } catch (_: Throwable) {}
-            try {
-                val touchListener = com.bellatrixos.searchapp.SearchTouchListener(0)
-                @Suppress("UNCHECKED_CAST")
-                recyclerView.setOnTouchListener(touchListener as? View.OnTouchListener)
-            } catch (_: Throwable) {}
-            this.N0 = searchAppAdapter
-
-            val mainActivity2 = this.W!!
-            if (SearchApp.c == null) {
-                SearchApp.c = ContextCompat.getDrawable(mainActivity2, R.drawable.ui_sm_expand_up_right_20_regular)
-            }
-            if (SearchApp.f4769d == null) {
-                SearchApp.f4769d = ContextCompat.getDrawable(mainActivity2, R.drawable.ic_settings_20_regular)
-            }
-            if (SearchApp.f4770e == null) {
-                SearchApp.f4770e = ContextCompat.getDrawable(mainActivity2, R.drawable.ui_sm_translate_20_regular)
-            }
-            if (SearchApp.f4771f == null) {
-                SearchApp.f4771f = ContextCompat.getDrawable(mainActivity2, R.drawable.ui_sm_history_20_regular)
-            }
-            if (SearchApp.b == null) {
-                @Suppress("UNCHECKED_CAST")
-                SearchApp.b = arrayOfNulls<Runnable?>(1) as Array<Runnable>
-            }
-            if (SearchApp.f4768a == null) {
-                SearchApp.f4768a = Handler(Looper.getMainLooper())
-            }
-
-            val mainActivity3 = this.W!!
-            val searchAppAdapter2 = this.N0!!
-            val textView = this.V0!!
-            val textView2 = this.W0!!
-            val startMenuViews = this.S0!!
-            startMenuViews.f4793f.imeOptions = 301989888
-
-            textView.setOnClickListener {
-                if (startMenuViews.f4793f.length() < 2) {
-                    c0("UIBrowser", "https://www.google.com/search?q=Translate")
-                } else {
-                    var found: SearchItem? = null
-                    for (obj in searchAppAdapter2.C) {
-                        val item = obj as? SearchItem ?: continue
-                        if (item.f4773a == 0) { found = item; break }
-                    }
-                    if (found != null) {
-                        val sm = found.b
-                        if (sm != null) {
-                            IntentApps.b(mainActivity3, sm.c() ?: "", null as StartMenuItem?, this)
-                        } else {
-                            val sug = found.c
-                            if (sug != null) {
-                                val sc = sug.c
-                                if (sc != null) c0("UISettings", sc)
-                            }
-                        }
-                    }
-                }
-            }
-
-            textView2.setOnClickListener {
-                if (startMenuViews.f4793f.length() < 2) {
-                    c0("UIBrowser", "https://www.google.com/search?q=Today%20in%20history")
-                } else {
-                    var found: SearchItem? = null
-                    for (obj in searchAppAdapter2.C) {
-                        val item = obj as? SearchItem ?: continue
-                        if (item.f4773a == 0) { found = item; break }
-                    }
-                    if (found != null) {
-                        val sm = found.b
-                        if (sm != null) {
-                            IntentSites.a(mainActivity3, sm.c() ?: "")
-                        } else {
-                            val sug = found.c
-                            if (sug != null) {
-                                c0("UISettings", null)
-                            }
-                        }
-                    }
-                }
-            }
-
-            startMenuViews.l.setOnCheckedChangeListener { _, checkedId ->
-                val sa = searchAppAdapter2
-                when (checkedId) {
-                    R.id.filter_apps -> {
-                        if (sa.x == 1) return@setOnCheckedChangeListener
-                        sa.x = 1
-                    }
-                    R.id.filter_settings -> {
-                        if (sa.x == 2) return@setOnCheckedChangeListener
-                        sa.x = 2
-                    }
-                    else -> {
-                        if (sa.x == 0) return@setOnCheckedChangeListener
-                        sa.x = 0
-                    }
-                }
-                try {
-                    (sa.G as? Filter)?.filter(sa.y)
-                } catch (_: Throwable) {}
-            }
-            try {
-                val cl = com.bellatrixos.app_browser.widgets.dialogs.BrowserNavClick(2, startMenuViews)
-                @Suppress("UNCHECKED_CAST")
-                startMenuViews.m.setOnClickListener(cl as? View.OnClickListener)
-            } catch (_: Throwable) {}
-        }
+        loadSearchResults(i2)
     }
 
 }

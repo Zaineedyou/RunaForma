@@ -107,12 +107,12 @@ import com.bellatrixos.taskbar.TaskBarStore
  * optional Linux system (the rootfs, the Wayland server, the window manager).
  */
 class Runtime(
-    private val context: Context,
+    internal val context: Context,
 ) {
     val proot = Proot(context)
     val wm = WindowManager()
     val server = WaylandServer(proot.waylandSocket.path, wm).also { wm.server = it }
-    private val guestImages = GuestImages(context, File(proot.tmpDir, "clipboard"), proot::guestPath)
+    internal val guestImages = GuestImages(context, File(proot.tmpDir, "clipboard"), proot::guestPath)
     val keyboard = KeyboardBridge(wm, guestImages)
     val terminals = TerminalTiles(this)
     val style = StyleStore(context)
@@ -125,16 +125,15 @@ class Runtime(
     val linuxApps = LinuxAppCatalog(context, proot)
     val androidApps = AndroidAppCatalog(context)
     val usage = AppUsage(context)
-    val themes = ThemeStore(context, proot, style, isLinux = { linux }, onConfigChanged = ::syncGuest)
-    private val audio = AudioBridge(proot, context)
-    private val openBridge = OpenBridge(context, proot, onOpenFiles = ::openFiles, onOpenVoice = ::openVoice)
-    val agents = AgentStore(proot, text = { id, arg -> context.getString(id, arg) }, onChanged = ::syncGuest)
+    val themes = ThemeStore(context, proot, style, isLinux = { linux }, onConfigChanged = this@Runtime::syncGuest)
+    internal val audio = AudioBridge(proot, context)
+    internal val openBridge = OpenBridge(context, proot, onOpenFiles = ::openFiles, onOpenVoice = ::openVoice)
+    val agents = AgentStore(proot, text = { id, arg -> context.getString(id, arg) }, onChanged = this@Runtime::syncGuest)
     val packages = Packages(proot)
 
     /** Arch Linux's old files, if any are still in storage; see [LegacyArch]. */
-    private val legacyArch = LegacyArch(context, proot.filesDir)
+    internal val legacyArch = LegacyArch(context, proot.filesDir)
     var hasLegacyArch by mutableStateOf(legacyArch.present)
-        private set
     val legacyArchRoot get() = legacyArch.rootfs
 
     /** Deletes them, for good: only on the user's say-so. */
@@ -162,13 +161,13 @@ class Runtime(
     val phoneFolders = PhoneFolders(context)
 
     /** `bellatrix` in the guest (and `phone`, its old name): location, calendar and AirPods for agents, as far as widgets were allowed them; the phone folders. */
-    private val phoneBridge by lazy { PhoneBridge(context, proot, location, calendar, { widgets.airpods }, phoneFolders, scope) }
+    internal val phoneBridge by lazy { PhoneBridge(context, proot, location, calendar, { widgets.airpods }, phoneFolders, scope) }
 
     /** The voice screen's replies, in the phone's voice. */
     val speaker = Speaker(context)
 
     /** A spoken conversation with a coding agent: the voice screen's (VoiceActivity). */
-    private val voiceSession = lazy { VoiceSession(context, proot, agents, speaker) }
+    internal val voiceSession = lazy { VoiceSession(context, proot, agents, speaker) }
     val voice by voiceSession
 
     init {
@@ -199,14 +198,14 @@ class Runtime(
     }
 
     /** The guest's resolv.conf, on the phone's DNS servers while Linux is up. */
-    private val dns = LinuxDns(context, proot.rootfs)
+    internal val dns = LinuxDns(context, proot.rootfs)
 
     /** The launcher's own provided files (default widgets, their docs); see [Provisioner]. */
-    private val launcherFiles =
+    internal val launcherFiles =
         Provisioner(proot.filesDir, LauncherData.LAUNCHER_MANIFEST, listOf(widgets::managed, style::managed, nativeUi::managed))
 
     /** Every launcher-provided file in the guest; synced only while Linux is installed. */
-    private val provisioner: Provisioner =
+    internal val provisioner: Provisioner =
         Provisioner(
             proot.filesDir,
             Distro.active.state(LauncherData.GUEST_MANIFEST),
@@ -226,12 +225,12 @@ class Runtime(
     val bootstrap = Bootstrap(context, proot, packages)
 
     /** Its jobs write files and start the guest; one that fails (storage full) mustn't take the home screen down. */
-    private val scope =
+    internal val scope =
         CoroutineScope(SupervisorJob() + Dispatchers.Main + CoroutineExceptionHandler { _, e -> Log.e(TAG, "background job failed", e) })
-    private var started = false
-    private var prepared = false
+    internal var started = false
+    internal var prepared = false
 
-    private val prefs = LauncherData.prefs(context)
+    internal val prefs = LauncherData.prefs(context)
 
     /** Legacy Linux settings and the notification service listen here; the OWL screens collect [bootstrap.state]. */
     @Volatile
@@ -287,9 +286,7 @@ class Runtime(
      * phantom process limit (Android 12+), a battery saver or low memory. Shown in settings › linux.
      */
     var kills by mutableStateOf(prefs.getInt(KILLS, 0))
-        private set
     var lastKill by mutableStateOf(prefs.getLong(LAST_KILL, 0L))
-        private set
 
     fun clearKills() {
         prefs.edit().remove(KILLS).remove(LAST_KILL).apply()
@@ -297,24 +294,17 @@ class Runtime(
         lastKill = 0L
     }
 
-    private fun noteKill() {
-        kills += 1
-        lastKill = System.currentTimeMillis()
-        prefs.edit().putInt(KILLS, kills).putLong(LAST_KILL, lastKill).apply()
-    }
-
     /**
      * The first-run screen is done: from then on the home screen shows, with
      * or without Linux. Installs from before Linux was optional count as done.
      */
     var launcherReady by mutableStateOf(prefs.getBoolean(SETUP_DONE, false) || bootstrap.wanted)
-        private set
 
     /** Linux is installed and its services run: guest commands (like the update check) can go. */
-    private var linux = false
+    internal var linux = false
 
     /** The Linux install and removal; one at a time. */
-    private var linuxJob: Job? = null
+    internal var linuxJob: Job? = null
 
     init {
         // Saved, so removing Linux later doesn't bring the first-run screen back.
@@ -340,7 +330,7 @@ class Runtime(
         }
         // The recent strip's and home's pinned apps.
         androidApps.iconsFirst = {
-            usage.recent.take(20).filter { it.startsWith("a:") }.mapTo(HashSet()) { it.substringAfter(':') } + widgets.shortcuts.items.mapNotNull(::androidKeyOf)
+            usage.recent.take(20).filter { it.startsWith("a:") }.mapTo(HashSet()) { it.substringAfter(':') } + widgets.shortcuts.items.mapNotNull(this@Runtime::androidKeyOf)
         }
         // Read before start, so the first load draws the pack's icons rather than drawing every icon twice.
         androidApps.iconPack = style.style[Style.ICON_PACK]
@@ -393,49 +383,6 @@ class Runtime(
             }
         }
     }
-
-    /** style.toml's terminal values are the source of truth; foot.ini must follow both edits and first start. */
-    private fun syncTerminalFontFromStyle() {
-        val family = style.style[Style.TERMINAL_FONT]?.toString()?.takeIf { it.isNotBlank() } ?: "JetBrains Mono"
-        val em = (style.style[Style.TERMINAL_TEXT] as? Number)?.toFloat() ?: TerminalText.Default.em
-        val text = TerminalText.entries.minByOrNull { kotlin.math.abs(it.em - em) } ?: TerminalText.Default
-        terminalFont.sync(family, text)
-    }
-
-    /** Runs a binding from native-ui/keys.toml through the actions RunaForma already has. */
-    private fun runGlobalAction(action: String): Boolean =
-        when (action) {
-            "terminal" -> {
-                terminal(null, "Terminal")
-                true
-            }
-            "files" -> {
-                openFiles()
-                true
-            }
-            "settings" -> {
-                showNativeSettings()
-                true
-            }
-            "linux-settings" -> {
-                showLinuxSettings()
-                true
-            }
-            "coding-agents" -> {
-                showCodingAgents()
-                true
-            }
-            "voice" -> {
-                openVoice()
-                true
-            }
-            "close" ->
-                wm.focused?.let { focused ->
-                    wm.close(focused)
-                    true
-                } ?: false
-            else -> false
-        }
 
     /** The launcher first (it never waits for Linux), then Linux if it's installed or an install was started. */
     fun start() {
@@ -535,24 +482,6 @@ class Runtime(
             }
     }
 
-    /** Runs [work] with the foreground service up, so it goes on outside the app; then starts Linux if it's installed. */
-    private fun runLinux(work: suspend () -> Unit) {
-        if (linuxJob?.isActive == true) return
-        linuxJob =
-            scope.launch {
-                setService(true)
-                withContext(Dispatchers.IO) {
-                    if (!prepared) {
-                        proot.prepare()
-                        prepared = true
-                    }
-                }
-                work()
-                if (bootstrap.isInstalled) onLinuxReady() else setService(false)
-                onStateChanged()
-            }
-    }
-
     /**
      * Deletes Linux: its apps, agents, packages and home. Themes, widgets and
      * the home screen stay; widgets that need Linux turn back into placeholders.
@@ -578,84 +507,12 @@ class Runtime(
             }
     }
 
-    /** The foreground service keeps the process, and with it Linux, alive; only while Linux is installed or installing. */
-    private fun setService(on: Boolean) {
-        // Android 12+ refuses a foreground service started from the background; the work then goes on without it.
-        runCatching { LinuxService.set(context, on) }.onFailure { Log.w(TAG, "cannot start the service", it) }
-    }
-
     /** Guest configs follow the theme and the installed agents; only while there is a guest. */
-    private var guestSync: Job? = null
-    private val guestSyncMutex = Mutex()
-
-    private fun syncGuest() {
-        if (!linux) return
-        // Theme and agent changes often land together; let the last one write the whole set.
-        guestSync?.cancel()
-        guestSync =
-            scope.launch {
-                // A cancelled sync may be stuck in blocking file I/O; still never overlap writes.
-                guestSyncMutex.withLock {
-                    withContext(Dispatchers.IO) { provisioner.sync() }
-                    refreshApps()
-                    onAppsChanged?.invoke()
-                }
-            }
-    }
+    internal var guestSync: Job? = null
+    internal val guestSyncMutex = Mutex()
 
     /** Whether the bridges and the Wayland server are up; they run until the process ends, even if Linux is removed. */
-    private var servicesStarted = false
-
-    private suspend fun onLinuxReady() {
-        if (linux) return
-        if (!servicesStarted) {
-            servicesStarted = true
-            updateOutput()
-            val clipboard = AndroidClipboard(context, guestImages, server::clipboardChanged)
-            synchronized(server) { server.selection.system = clipboard }
-            context.registerComponentCallbacks(
-                object : ComponentCallbacks {
-                    override fun onConfigurationChanged(newConfig: Configuration) = updateOutput()
-
-                    @Deprecated("Deprecated in Java")
-                    override fun onLowMemory() = Unit
-                },
-            )
-            withContext(Dispatchers.IO) {
-                server.start()
-                proot.procShim.start()
-                openBridge.start()
-                phoneBridge.start()
-                dns.start()
-            }
-        } else {
-            // Linux installed again: its new home has no foot-font.ini yet.
-            terminalFont.write()
-        }
-        linux = true
-        // A font picked from Linux that wasn't remembered at start (or was installed since) loads now.
-        scope.launch { launcherFont.apply() }
-        // The recent apps strip on home lists Linux apps before the app list is ever opened.
-        scope.launch { refreshApps() }
-        // Themes picked without Linux are written into the guest now.
-        themes.renderGuest()
-        withContext(Dispatchers.IO) {
-            provisioner.sync()
-            audio.start()
-            synchronized(server) { server.input.setKeymap(proot.keymap.path) }
-            agents.load()
-        }
-        widgets.linuxChanged(true)
-        refreshApps()
-        withContext(Dispatchers.IO) { updates.load() }
-        scope.launch {
-            // Update steps that need the network; the home screen doesn't wait for them.
-            bootstrap.runBacklog()
-            updates.check()
-        }
-        // Apps render in software until the GPU passed its check on this system build.
-        scope.launch { gpu.recheck() }
-    }
+    internal var servicesStarted = false
 
     /** Turns GPU acceleration on (installing and checking the driver) or off, for Linux apps started from then on. */
     fun setGpu(on: Boolean) {
@@ -685,33 +542,6 @@ class Runtime(
         }
     }
 
-    /**
-     * Tells Wayland clients the screen's size and scale; they get it again on
-     * rotation, a density change or a new Android font size, which also sizes
-     * the terminal font.
-     */
-    private fun updateOutput() {
-        val metrics = context.resources.displayMetrics
-        val mmPerPx = 25.4f / metrics.xdpi
-        val scale = outputScale()
-        server.updateOutput(
-            OutputInfo(
-                metrics.widthPixels,
-                metrics.heightPixels,
-                scale,
-                (metrics.widthPixels * mmPerPx).toInt(),
-                (metrics.heightPixels * mmPerPx).toInt(),
-            ),
-        )
-        terminalFont.update(metrics.density, context.resources.configuration.fontScale, scale, metrics.widthPixels)
-    }
-
-    /** wl_output scales are integers, so the density rounds down (2.625 -> 2); [TerminalFont] makes up the rest. */
-    private fun outputScale() =
-        context.resources.displayMetrics.density
-            .toInt()
-            .coerceIn(1, 4)
-
     /** Re-runs update steps that failed, e.g. offline; see [Bootstrap.updates]. */
     fun retryUpdates() {
         if (linux) scope.launch { bootstrap.runBacklog() }
@@ -721,7 +551,7 @@ class Runtime(
      * Launcher screens showing now: the home screen and Linux windows. Guest
      * helpers that only matter on screen (the /proc stand-ins) pause at zero.
      */
-    private var screens = 0
+    internal var screens = 0
 
     fun screenStarted() {
         if (screens++ == 0) proot.procShim.setActive(true)
@@ -757,10 +587,10 @@ class Runtime(
      * Owl apps' icons and silhouettes, by their SVG (or image) and the accent they were drawn in: a theme change draws
      * them anew, and drops the ones in the accent before once it has.
      */
-    private val owlIcons = mutableStateMapOf<Pair<String, Int>, Pair<ImageBitmap, ImageBitmap>>()
+    internal val owlIcons = mutableStateMapOf<Pair<String, Int>, Pair<ImageBitmap, ImageBitmap>>()
 
     /** Icons drawn, or being drawn, into [owlIcons]; those with nothing to draw stay here and out of it. */
-    private val owlIconsAsked = ConcurrentHashMap.newKeySet<Pair<String, Int>>()
+    internal val owlIconsAsked = ConcurrentHashMap.newKeySet<Pair<String, Int>>()
 
     /**
      * An owl app's icon, or its silhouette; null if it has none. An SVG is drawn with `currentColor` in the theme's
@@ -798,16 +628,6 @@ class Runtime(
         for ((key, icon) in drawn) if (icon != null) owlIcons[key to accent] = icon
     }
 
-    private fun drawOwlIcon(
-        program: Program,
-        accent: Int,
-    ): Pair<ImageBitmap, ImageBitmap>? {
-        val size = (52 * context.resources.displayMetrics.density).toInt()
-        val image = program.iconImage
-        val bmp = if (image != null) decodeImageIcon(image, size) else decodeSvgIcon(program.icon!!, size, accent)
-        return bmp?.let { it.asImageBitmap() to bitmapMask(it).asImageBitmap() }
-    }
-
     /**
      * A pinned app's name as the drawer shows it, so it follows the phone's language and the app's updates; the name
      * it was pinned with while its app is gone or not listed yet, and for Linux apps. An owl app's follows its file's name.
@@ -823,25 +643,11 @@ class Runtime(
             ?: shortcut.androidShortcut?.let { NotificationDots.has(it.packageName, shortcut.profile, it.id) }
             ?: false
 
-    /** A pinned Android app's or shortcut's key in [androidApps]; null for a Linux app. */
-    private fun androidKeyOf(shortcut: Shortcut) =
-        shortcut.component?.let { androidApps.pinned(it, shortcut.profile)?.key ?: androidAppKey(it, shortcut.profile) }
-            ?: shortcut.androidShortcut?.let { androidShortcutKey(it, shortcut.profile) }
-
     /** Wayland app_id -> name for windows we started, so their Android tasks get a proper label. */
-    private val launchedNames = ConcurrentHashMap<String, String>()
+    internal val launchedNames = ConcurrentHashMap<String, String>()
 
     /** Wayland app_id -> the agent running in it, for sessions not named after their agent ("New app"). */
-    private val launchedAgents = ConcurrentHashMap<String, Agent>()
-
-    /** Whether a window's foot takes its size from foot.ini, as its own terminals, plain foot and most tiles do. */
-    private fun followsTerminalFont(appId: String) =
-        when {
-            appId == "foot" -> true
-            launchedNames.containsKey(appId) -> !terminalFont.hasOwnSize(appId)
-            appId.startsWith(TerminalTiles.APP_ID_PREFIX) -> !terminals.hasOwnFont(appId)
-            else -> false
-        }
+    internal val launchedAgents = ConcurrentHashMap<String, Agent>()
 
     /**
      * Opens [command] (or a shell) in a terminal named [name]. Each gets its own
@@ -930,17 +736,6 @@ class Runtime(
         launch(app.command)
     }
 
-    /** Moves [window]'s Android task to the front; false if it has none (yet). */
-    private fun bringToFront(window: XdgToplevel): Boolean {
-        val handle = wm.handleOf(window) ?: return false
-        val task =
-            context.getSystemService(ActivityManager::class.java).appTasks.firstOrNull {
-                runCatching { it.taskInfo?.baseIntent?.data?.lastPathSegment }.getOrNull() == handle
-            } ?: return false
-        // The task may have gone since it was listed.
-        return runCatching { task.moveToFront() }.isSuccess
-    }
-
     /** The name to show for a Linux window: launch name, then .desktop entry, then its title. */
     fun displayName(
         appId: String,
@@ -957,17 +752,6 @@ class Runtime(
         name: String?,
     ): Agent? = launchedAgents[appId] ?: AGENTS.firstOrNull { it.name == name }
 
-    /** Recovers the agent from a drawer command (plain, with arguments or prompt) or an exact window name. */
-    private fun inferAgent(
-        command: String?,
-        name: String,
-    ): Agent? {
-        if (command.isNullOrBlank()) return null
-        val commandBin = command.trimStart().substringBefore(' ')
-        return AGENTS.firstOrNull { it.bin == commandBin || it.command == command.trim() || command.trimStart().startsWith(it.bin + " ") }
-            ?: AGENTS.firstOrNull { it.name == name }
-    }
-
     /**
      * A floating terminal keeps the pinned Terminal button; a coding agent gets its own taskbar/
      * Recents entry so its logo and name show instead of a second generic Terminal.
@@ -980,10 +764,6 @@ class Runtime(
         if (isTerminalWindow(window.appId)) return com.bellatrixos.linux.UILinuxWindow.TAG
         return LINUX_APP_TAG_PREFIX + window.appId.replace(Regex("\\s+"), "_")
     }
-
-    /** Whether a Wayland app_id is a foot terminal: plain foot, one we started with [terminal], or a home tile's. */
-    private fun isTerminalWindow(appId: String) =
-        appId.isEmpty() || appId == "foot" || launchedNames.containsKey(appId) || appId.startsWith(TerminalTiles.APP_ID_PREFIX)
 
     /** The drawer icon of the app called [name] (an agent's logo, say); null until loaded, or if it has none. */
     fun iconNamed(name: String): ImageBitmap? = linuxApps.apps.firstOrNull { it.name == name }?.let { linuxApps.icons[it.id] }
@@ -1097,11 +877,11 @@ class Runtime(
     }
 
     companion object {
-        private const val TAG = "runtime"
-        private const val SETUP_DONE = "setup_done"
-        private const val KILLS = "linux_kills"
-        private const val LAST_KILL = "linux_last_kill"
-        private const val EXIT_SIGKILL = 137
-        private const val OWN_KILL_WINDOW_MS = 15_000L
+        internal const val TAG = "runtime"
+        internal const val SETUP_DONE = "setup_done"
+        internal const val KILLS = "linux_kills"
+        internal const val LAST_KILL = "linux_last_kill"
+        internal const val EXIT_SIGKILL = 137
+        internal const val OWN_KILL_WINDOW_MS = 15_000L
     }
 }

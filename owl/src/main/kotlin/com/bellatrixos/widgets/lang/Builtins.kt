@@ -89,12 +89,12 @@ object Builtins {
     /** Handler-only calls; they reach [Host.act]. */
     val actions = mapOf("terminal" to 1..2, "app" to 1..1, "run" to 1..1, "post" to 1..3, "url" to 1..1, "launcher" to 1..1, "refresh" to 0..1, "media" to 1..2, "androidApp" to 1..1, "copy" to 1..1, "notify" to 1..2, "volume" to 1..2, "notification" to 1..3, "screen" to 0..0, "close" to 0..0, "torch" to 1..1, "audio" to 1..1, "dnd" to 1..1, "share" to 1..1, "haptic" to 0..1, "sound" to 1..1, "open" to 1..1, "ask" to 1..2, "appAction" to 2..2, "workApps" to 1..1, "shortcuts" to 1..1, "send" to 2..2, "pressKey" to 1..1, "typeText" to 1..1, "latch" to 1..2, "settings" to 1..1, "pickImages" to 0..0, "speech" to 1..1, "web" to 1..1, "location" to 1..1, "airpods" to 1..2, "calendar" to 1..2)
 
-    private fun lst(items: List<Value>) = Lst(capped(items))
+    internal fun lst(items: List<Value>) = Lst(capped(items))
 
     /** subList, not take(): that would copy every list, every frame. */
-    private fun capped(items: List<Value>) = if (items.size > MAX_LIST) items.subList(0, MAX_LIST) else items
+    internal fun capped(items: List<Value>) = if (items.size > MAX_LIST) items.subList(0, MAX_LIST) else items
 
-    private fun entriesOf(o: Obj): List<Value> = o.fields.map { (k, v) -> Obj(mapOf("key" to Str(k), "value" to v)) }
+    internal fun entriesOf(o: Obj): List<Value> = o.fields.map { (k, v) -> Obj(mapOf("key" to Str(k), "value" to v)) }
 
     /** What `for` and list properties walk: a list's items, a map's {key, value} entries, at most [MAX_LIST]; nothing for anything else. */
     fun iterable(v: Value): List<Value> =
@@ -104,20 +104,9 @@ object Builtins {
             else -> emptyList()
         }
 
-    private fun n(d: Double) = Num(d)
+    internal fun n(d: Double) = Num(d)
 
-    private fun math(f: (Double) -> Double) = Builtin(1, 1) { a -> n(f(a.num(0))) }.strict()
-
-    private fun compare(
-        a: Value,
-        b: Value,
-    ): Int {
-        // Numeric text compares as numbers: command output is always text.
-        val x = a.num()
-        val y = b.num()
-        // + 0.0 makes -0.0 zero: Double.compareTo orders it below 0, so -(a - b) < 0 held for a == b.
-        return if (x != null && y != null) (x + 0.0).compareTo(y + 0.0) else a.toString().compareTo(b.toString())
-    }
+    internal fun math(f: (Double) -> Double) = Builtin(1, 1) { a -> n(f(a.num(0))) }.strict()
 
     /** ARGB of any color-like value: theme names, #hex strings, colors. */
     fun argb(
@@ -145,58 +134,9 @@ object Builtins {
             else -> null
         }
 
-    private fun rgb(
-        r: Double,
-        g: Double,
-        b: Double,
-        a: Double,
-    ): Col {
-        fun c(x: Double) = (x.coerceIn(0.0, 255.0) + 0.5).toInt()
-        return Col(null, (c(a * 255) shl 24) or (c(r) shl 16) or (c(g) shl 8) or c(b))
-    }
+    internal val regexCache = HashMap<String, Regex>()
 
-    private fun hsl(
-        h: Double,
-        s: Double,
-        l: Double,
-        a: Double,
-    ): Col {
-        val hh = ((h % 360) + 360) % 360 / 60
-        val c = (1 - kotlin.math.abs(2 * l - 1)) * s
-        val x = c * (1 - kotlin.math.abs(hh % 2 - 1))
-        val (r, g, b) =
-            when (hh.toInt()) {
-                0 -> Triple(c, x, 0.0)
-                1 -> Triple(x, c, 0.0)
-                2 -> Triple(0.0, c, x)
-                3 -> Triple(0.0, x, c)
-                4 -> Triple(x, 0.0, c)
-                else -> Triple(c, 0.0, x)
-            }
-        val m = l - c / 2
-        return rgb((r + m) * 255, (g + m) * 255, (b + m) * 255, a)
-    }
-
-    private fun gradient(
-        radial: Boolean,
-        a: Args,
-        coords: Int,
-    ): Gradient {
-        val colors = a.list(coords).mapNotNull { color(it, a.host) }
-        if (colors.size < 2) throw WidgetError("a gradient needs at least two colors")
-        return Gradient(radial, (0 until coords).map { a.num(it).toFloat() }, colors)
-    }
-
-    private val regexCache = HashMap<String, Regex>()
-
-    private val WHITESPACE = Regex("\\s+")
-
-    /** Patterns built from changing values would fill the cache without end. */
-    private fun regex(p: String) =
-        synchronized(regexCache) {
-            if (regexCache.size >= 256) regexCache.clear()
-            regexCache.getOrPut(p) { Regex(p) }
-        }
+    internal val WHITESPACE = Regex("\\s+")
 
     /**
      * Where match() and matchAll() run. A pattern like `(.*a){20}b` backtracks for minutes on 25 characters, and a
@@ -204,7 +144,7 @@ object Builtins {
      * interrupted or given a deadline, so a match runs on one of these threads and the caller waits [REGEX_MS] at most;
      * one that runs over goes on, at the lowest priority, until it ends.
      */
-    private val regexThreads =
+    internal val regexThreads =
         Executors.newCachedThreadPool { r ->
             Thread(r, "owl-regex").apply {
                 isDaemon = true
@@ -212,300 +152,27 @@ object Builtins {
             }
         }
 
-    private const val REGEX_MS = 500L
+    internal const val REGEX_MS = 500L
 
     /** Patterns that ran over [REGEX_MS]: refused from then on, so each leaves at most one thread behind. */
-    private val slowPatterns = Collections.synchronizedSet(HashSet<String>())
-
-    /** Each match waits [REGEX_MS] at most, and all of one evaluation's together what's left of its [budget]. */
-    private fun <T> matching(
-        p: String,
-        budget: Budget?,
-        block: (Regex) -> T,
-    ): T {
-        val slow = "the pattern \"$p\" takes too long: a repeated group with a repeat inside, like (a+)+ or (.*x){5}, or .* " +
-            "several times over long text, tries ever more ways to match; it's off until the launcher restarts"
-        val many = "match() and matchAll() take too long in all in one update; match fewer or shorter texts"
-        if (p in slowPatterns) throw WidgetError(slow)
-        val own = TimeUnit.MILLISECONDS.toNanos(REGEX_MS)
-        val wait = minOf(own, budget?.regexLeft() ?: own)
-        if (wait <= 0) throw WidgetError(many)
-        val r = regex(p)
-        val started = System.nanoTime()
-        val task = regexThreads.submit(Callable { block(r) })
-        try {
-            return task.get(wait, TimeUnit.NANOSECONDS)
-        } catch (e: TimeoutException) {
-            // Cut short by the others' time, the pattern itself may be fine.
-            if (wait < own) throw WidgetError(many)
-            slowPatterns.add(p)
-            throw WidgetError(slow)
-        } catch (e: ExecutionException) {
-            throw e.cause ?: e
-        } finally {
-            budget?.regexSpent(System.nanoTime() - started)
-        }
-    }
+    internal val slowPatterns = Collections.synchronizedSet(HashSet<String>())
 
     /** By pattern, and by language tag after a NUL when a widget names one. */
-    private val timeFormats = HashMap<String, DateTimeFormatter>()
+    internal val timeFormats = HashMap<String, DateTimeFormatter>()
 
     /** The language [timeFormats] name days and months in: the phone's can change while widgets run. */
-    private var timeFormatsLocale: Locale? = null
-
-    private fun timeFormat(
-        pattern: String,
-        language: String,
-    ): DateTimeFormatter {
-        val default = Locale.getDefault()
-        return synchronized(timeFormats) {
-            if (default != timeFormatsLocale) {
-                timeFormats.clear()
-                timeFormatsLocale = default
-            }
-            timeFormats.getOrPut(if (language == "") pattern else "$pattern\u0000$language") {
-                val locale = if (language == "") default else Locale.forLanguageTag(language)
-                DateTimeFormatterBuilder().parseCaseInsensitive().appendPattern(pattern).toFormatter(locale)
-            }
-        }
-    }
-
-    /** A time zone by name ("Europe/Berlin", "UTC") or offset ("+02:00"); null or "" is the phone's. */
-    private fun zone(v: Value): ZoneId =
-        if (v == Null || v.toString() == "") {
-            ZoneId.systemDefault()
-        } else {
-            runCatching { ZoneId.of(v.toString()) }.getOrElse { throw WidgetError("unknown time zone '$v'; use a name like \"Europe/Berlin\" or an offset like \"+02:00\"") }
-        }
-
-    private fun fmtTime(
-        seconds: Double,
-        pattern: String,
-        zone: ZoneId,
-        language: String,
-    ): String {
-        val at = Instant.ofEpochMilli((seconds * 1000).toLong()).atZone(zone)
-        return runCatching { timeFormat(pattern, language).format(at) }.getOrElse { throw WidgetError("bad time pattern '$pattern'") }
-    }
+    internal var timeFormatsLocale: Locale? = null
 
     /** 2026-10-17, 2026-10-17T10:04, …:05.123, with Z, +02, +0200 or +02:00, or a space instead of the T. */
-    private val isoTime = Regex("(\\d{4})-(\\d{2})-(\\d{2})(?:[T ](\\d{2}):(\\d{2})(?::(\\d{2})(?:[.,](\\d{1,9}))?)?)? ?(Z|[+-]\\d{2}(?::?\\d{2})?)?", RegexOption.IGNORE_CASE)
+    internal val isoTime = Regex("(\\d{4})-(\\d{2})-(\\d{2})(?:[T ](\\d{2}):(\\d{2})(?::(\\d{2})(?:[.,](\\d{1,9}))?)?)? ?(Z|[+-]\\d{2}(?::?\\d{2})?)?", RegexOption.IGNORE_CASE)
 
     /** iCalendar's basic form: 20261017, 20261017T1004, 20261017T100405Z. */
-    private val basicTime = Regex("(\\d{4})(\\d{2})(\\d{2})(?:T(\\d{2})(\\d{2})(\\d{2})?)?(Z)?", RegexOption.IGNORE_CASE)
+    internal val basicTime = Regex("(\\d{4})(\\d{2})(\\d{2})(?:T(\\d{2})(\\d{2})(\\d{2})?)?(Z)?", RegexOption.IGNORE_CASE)
 
     /** The zone names RFC 822 dates (RSS feeds) use; RFC_1123_DATE_TIME only reads GMT and offsets. */
-    private val rfc822Zones = mapOf("UT" to "+0000", "UTC" to "+0000", "Z" to "+0000", "EST" to "-0500", "EDT" to "-0400", "CST" to "-0600", "CDT" to "-0500", "MST" to "-0700", "MDT" to "-0600", "PST" to "-0800", "PDT" to "-0700")
+    internal val rfc822Zones = mapOf("UT" to "+0000", "UTC" to "+0000", "Z" to "+0000", "EST" to "-0500", "EDT" to "-0400", "CST" to "-0600", "CDT" to "-0500", "MST" to "-0700", "MDT" to "-0600", "PST" to "-0800", "PDT" to "-0700")
 
-    /**
-     * Unix seconds for a date in text: ISO 8601, iCalendar's basic form or RFC 1123 (`Sat, 17 Oct 2026
-     * 10:04:00 GMT`), or what a java.time [pattern] describes, in English. A date without a zone is a time in [zone];
-     * a pattern without a date is today there, and one without a time is midnight. Null when it isn't one.
-     */
-    private fun parseTime(
-        text: String,
-        pattern: String,
-        zone: ZoneId,
-    ): Value {
-        val s = text.trim()
-        if (pattern != "") {
-            // Dates come from APIs and feeds, which name months and days in English whatever the phone's language.
-            val f = runCatching { timeFormat(pattern, "en") }.getOrElse { throw WidgetError("bad time pattern '$pattern'") }
-            val t = runCatching { f.parse(s) }.getOrNull() ?: return Null
-            val today = LocalDate.now(zone)
-            val date =
-                t.query(TemporalQueries.localDate())
-                    ?: if (t.isSupported(ChronoField.MONTH_OF_YEAR) && t.isSupported(ChronoField.DAY_OF_MONTH)) {
-                        runCatching { today.withMonth(t.get(ChronoField.MONTH_OF_YEAR)).withDayOfMonth(t.get(ChronoField.DAY_OF_MONTH)) }.getOrNull() ?: return Null
-                    } else {
-                        today
-                    }
-            val time = t.query(TemporalQueries.localTime()) ?: LocalTime.MIDNIGHT
-            return epoch(ZonedDateTime.of(date, time, t.query(TemporalQueries.zone()) ?: zone))
-        }
-        val iso = isoTime.matchEntire(s)
-        val m = iso ?: basicTime.matchEntire(s)
-        if (m != null) {
-            val g = m.groupValues
-            fun part(i: Int) = g[i].toIntOrNull() ?: 0
-            val nanos = if (iso != null && g[7] != "") g[7].padEnd(9, '0').toInt() else 0
-            val offset = g.last().uppercase()
-            val at = runCatching { LocalDateTime.of(part(1), part(2), part(3), part(4), part(5), part(6), nanos) }.getOrNull() ?: return Null
-            // ZoneOffset reads Z, +02, +0200 and +02:00.
-            // An offset past ±18:00 (+99:99) isn't one: null, like any text that isn't a date, rather than an error.
-            return epoch(at.atZone(if (offset == "") zone else runCatching { ZoneOffset.of(offset) }.getOrNull() ?: return Null))
-        }
-        val named = s.substringAfterLast(' ')
-        val rfc = rfc822Zones[named.uppercase()]?.let { s.dropLast(named.length) + it } ?: s
-        return runCatching { epoch(ZonedDateTime.parse(rfc, DateTimeFormatter.RFC_1123_DATE_TIME)) }.getOrDefault(Null)
-    }
-
-    private fun epoch(t: ZonedDateTime) = n(t.toEpochSecond() + t.nano / 1e9)
-
-    /** How long ago [seconds] were, short: now, 5m, 3h, 2d, 6w, 1y; a time still to come is "in 5m". */
-    private fun fmtAgo(seconds: Double): String {
-        val s = kotlin.math.abs(seconds)
-        val short =
-            when {
-                s < 60 -> return "now"
-                s < 3600 -> "${(s / 60).toLong()}m"
-                s < 86400 -> "${(s / 3600).toLong()}h"
-                s < 7 * 86400 -> "${(s / 86400).toLong()}d"
-                s < 365 * 86400 -> "${(s / (7 * 86400)).toLong()}w"
-                else -> "${(s / (365 * 86400)).toLong()}y"
-            }
-        return if (seconds < 0) "in $short" else short
-    }
-
-    private val compactUnits = listOf("", "k", "M", "B", "T")
-
-    /**
-     * [x] in the phone's language, its thousands grouped, with [digits] after the point. Compact
-     * divides by thousands into k, M, B and T, with one digit under 10 and none above unless [digits]
-     * says otherwise (a trailing .0 then goes); [sign] puts + before a number above zero.
-     */
-    private fun fmtNum(
-        x: Double,
-        digits: Int?,
-        compact: Boolean,
-        sign: Boolean,
-    ): String {
-        if (x.isNaN() || x.isInfinite()) return Num(x).toString()
-        val locale = Locale.getDefault()
-        fun digitsFor(v: Double) = digits?.coerceIn(0, 10) ?: if (compact && kotlin.math.abs(v) < 10) 1 else 0
-
-        fun shown(
-            v: Double,
-            d: Int,
-        ) = Math.round(kotlin.math.abs(v) * Math.pow(10.0, d.toDouble())) / Math.pow(10.0, d.toDouble())
-        var v = x
-        var unit = 0
-        var d = digitsFor(v)
-        // 999.97 shows as 1000 at one digit: that's 1k.
-        while (compact && unit < compactUnits.size - 1 && shown(v, d) >= 1000) {
-            v /= 1000
-            unit++
-            d = digitsFor(v)
-        }
-        // No "-0" for a number that rounds to zero.
-        if (kotlin.math.abs(v) < 0.5 / Math.pow(10.0, d.toDouble())) v = 0.0
-        var s = String.format(locale, if (compact) "%.${d}f" else "%,.${d}f", v)
-        if (compact && digits == null && d > 0) {
-            // The locale's zero: Arabic writes ١٫٠.
-            val symbols = DecimalFormatSymbols.getInstance(locale)
-            s = s.trimEnd(symbols.zeroDigit).trimEnd(symbols.decimalSeparator)
-        }
-        return (if (sign && v > 0) "+" else "") + s + compactUnits[unit]
-    }
-
-    /** FNV-1a over the text of [values], mixed to spread nearby inputs apart (murmur3's finish), in [0, 1). */
-    private fun hash(values: List<Value>): Double {
-        var h = 0x811c9dc5.toInt()
-        values.forEachIndexed { i, v ->
-            // A NUL between values: hash("ab", "c") isn't hash("a", "bc").
-            if (i > 0) h *= 0x01000193
-            for (c in v.toString()) h = (h xor c.code) * 0x01000193
-        }
-        h = h xor (h ushr 16)
-        h *= 0x85ebca6b.toInt()
-        h = h xor (h ushr 13)
-        h *= 0xc2b2ae35.toInt()
-        h = h xor (h ushr 16)
-        return (h.toLong() and 0xffffffffL) / 4294967296.0
-    }
-
-    private fun flatten(
-        items: List<Value>,
-        depth: Int,
-    ): List<Value> = if (depth <= 0) items else items.flatMap { if (it is Lst) flatten(it.items, depth - 1) else listOf(it) }
-
-    /**
-     * [v] with [key] set to [to] (or removed, for null): a list by index, from the end when it's
-     * negative, or a map by name. A list index that isn't in it changes nothing; null is an empty map.
-     */
-    private fun edited(
-        v: Value,
-        key: Value,
-        to: Value?,
-    ): Value =
-        when (v) {
-            is Lst -> {
-                val i = key.num()?.toInt()?.let { if (it < 0) v.items.size + it else it }
-                if (i == null || i !in v.items.indices) {
-                    v
-                } else if (to == null) {
-                    Lst(v.items.filterIndexed { j, _ -> j != i })
-                } else {
-                    Lst(v.items.toMutableList().also { it[i] = to })
-                }
-            }
-            is Obj -> Obj(LinkedHashMap(v.fields).also { if (to == null) it.remove(key.toString()) else it[key.toString()] = to })
-            Null -> if (to == null) Null else Obj(mapOf(key.toString() to to))
-            else -> v
-        }
-
-    /** Fisher–Yates; [next] gives numbers in [0, 1). */
-    private fun shuffle(
-        items: List<Value>,
-        next: () -> Double,
-    ): List<Value> {
-        val out = items.toMutableList()
-        for (i in out.size - 1 downTo 1) {
-            val j = (next() * (i + 1)).toInt()
-            out[i] = out[j].also { out[j] = out[i] }
-        }
-        return out
-    }
-
-    /** mulberry32, seeded from [seed]'s [hash]: the same seed shuffles the same way, here and in the Quickshell runtime. */
-    private fun seeded(seed: Value): () -> Double {
-        var state = (hash(listOf(seed)) * 4294967296.0).toLong().toInt()
-        return {
-            state += 0x6d2b79f5
-            var t = state
-            t = (t xor (t ushr 15)) * (t or 1)
-            t = t xor (t + (t xor (t ushr 7)) * (t or 61))
-            ((t xor (t ushr 14)).toLong() and 0xffffffffL) / 4294967296.0
-        }
-    }
-
-    /**
-     * Omarchy's weather glyphs (Nerd Font nf-weather, drawn with `font: icon`) for a
-     * wttr.in weatherCode. Same table as omarchy's weather panel Model.js.
-     */
-    private fun weatherIcon(
-        code: Int,
-        night: Boolean,
-    ): String =
-        when (code) {
-            113 -> if (night) "\ue32b" else "\ue30d"
-            116 -> if (night) "\ue32e" else "\ue302"
-            143, 248, 260 -> if (night) "\ue346" else "\ue313"
-            176, 263, 353 -> if (night) "\ue333" else "\ue308"
-            179, 227, 230, 323, 326, 368 -> if (night) "\ue327" else "\ue30a"
-            182, 185, 281, 284, 311, 314, 317, 320, 350, 362, 365, 374, 377 -> "\ue3ad"
-            200, 386, 389, 392, 395 -> "\ue31d"
-            266, 293, 296, 299, 302, 305, 308, 356, 359 -> "\ue318"
-            329, 332, 335, 338, 371 -> "\ue31a"
-            else -> "\ue33d"
-        }
-
-    private fun fixed(
-        x: Double,
-        digits: Int,
-    ) = String.format(Locale.ROOT, "%.${digits.coerceIn(0, 10)}f", x)
-
-    // From 2^52 up a double has no fraction left to round, and roundToLong would
-    // stop at Long.MAX_VALUE: round(999998000001, 8) gave 92233720368.54776.
-    // NaN, also from 0 scaled by an infinite 10^digits, stays NaN.
-    private fun roundTo(
-        x: Double,
-        digits: Int,
-    ): Double {
-        val p = Math.pow(10.0, digits.toDouble())
-        val v = x * p
-        return if (v.isNaN()) Double.NaN else if (Math.abs(v) >= 4503599627370496.0) x else v.roundToLong() / p
-    }
+    internal val compactUnits = listOf("", "k", "M", "B", "T")
 
     fun interface Num1 {
         fun of(x: Double): Double
@@ -774,7 +441,7 @@ object Builtins {
                     val f = if (a.size > 1) a.fn(1) else null
                     if (l.isEmpty()) Null else n(l.sumOf { (f?.call(listOf(it)) ?: it).num() ?: 0.0 } / l.size)
                 },
-            "sort" to Builtin(1, 1) { a -> lst(a.list(0).sortedWith(::compare)) },
+            "sort" to Builtin(1, 1) { a -> lst(a.list(0).sortedWith(this@Builtins::compare)) },
             "sortBy" to
                 Builtin(2, 2) { a ->
                     val f = a.fn(1)
@@ -991,48 +658,17 @@ object Builtins {
             else -> throw WidgetError("unknown operator $op")
         }
 
-    private inline fun arithmetic(crossinline f: (Double, Double) -> Double): (Value, Value) -> Value =
-        { a, b ->
-            if (a is Num && b is Num) {
-                Num(f(a.v, b.v))
-            } else {
-                val x = a.num()
-                val y = b.num()
-                if (x == null || y == null) Null else Num(f(x, y))
-            }
-        }
-
-    private inline fun comparison(crossinline f: (Int) -> Boolean): (Value, Value) -> Value =
-        { a, b ->
-            when {
-                // Nothing compares with NaN ("NaN" is a number): compareTo puts it above everything.
-                a is Num && b is Num -> if (a.v.isNaN() || b.v.isNaN()) FALSE else bool(f((a.v + 0.0).compareTo(b.v + 0.0)))
-                a == Null || b == Null -> FALSE
-                a.num()?.isNaN() == true || b.num()?.isNaN() == true -> FALSE
-                else -> bool(f(compare(a, b)))
-            }
-        }
-
-    /** "5" == 5 is true: command output is text, and widgets compare it with numbers all the time. */
-    private fun equal(
-        a: Value,
-        b: Value,
-    ): Boolean {
-        if (a == b) return true
-        if (a is Num && b is Str || a is Str && b is Num) return a.num() != null && a.num() == b.num()
-        return false
-    }
 }
 
 // rank() and strongMatch() read a map by its name and alias, as the bar reads apps; a text matches as it is.
-private fun rankField(
+internal fun rankField(
     v: Value,
     name: String,
 ) = (v as? Obj)?.fields?.get(name)
 
-private fun rankName(v: Value) = (if (v is Obj) rankField(v, "name") else v).textOrNull().orEmpty()
+internal fun rankName(v: Value) = (if (v is Obj) rankField(v, "name") else v).textOrNull().orEmpty()
 
-private fun rankAlias(v: Value) = rankField(v, "alias").textOrNull()
+internal fun rankAlias(v: Value) = rankField(v, "alias").textOrNull()
 
 /** [s] in single quotes, each `'` in it closed, escaped and reopened: bash reads it back as one word, exactly [s]. */
 fun shQuote(s: String) = "'" + s.replace("'", "'\\''") + "'"
