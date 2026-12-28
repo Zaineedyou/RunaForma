@@ -9,6 +9,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Bel
 
 ## [Unreleased]
 
+## [3.4.37] - 2026-12-29
+
 ### Changed
 - Internal cleanup with no intended behavior change: the remaining oversized classes were split into per-topic files — `MainActivity` (app events, desktop, session, start menu, taskbar, wallpaper), `Runtime` (Linux, setup, terminal), `UIExplorer` setup, wallpaper shaders, `NativeUiLook` (hooks, surfaces, windows), `VoiceSession` (agent, conversation, prompts, replies), `WidgetEngine` (compile, pages, preview, reload), `WidgetServices` (apps, network, system) and OWL `Builtins` (formatting, members, time, values).
 

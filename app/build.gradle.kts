@@ -57,8 +57,8 @@ android {
         // GeckoView 145 and newer need Android 8.
         minSdk = 26
         targetSdk = 36
-        versionCode = 136
-        versionName = "3.4.36"
+        versionCode = 137
+        versionName = "3.4.37"
         multiDexEnabled = true
         vectorDrawables.useSupportLibrary = true
 
