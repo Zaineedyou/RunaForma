@@ -49,7 +49,7 @@ class UIStorage : Fragment() {
         if (Build.VERSION.SDK_INT >= 26) {
             y0?.visibility = View.VISIBLE
             x0?.visibility = View.VISIBLE
-            val manager = com.bellatrixos.a.c(context.getSystemService("storagestats")) as? StorageStatsManager
+            val manager = com.bellatrixos.UsageStatsStub.c(context.getSystemService("storagestats")) as? StorageStatsManager
             val storageManager = context.getSystemService(Context.STORAGE_SERVICE) as? StorageManager
             if (manager != null && storageManager != null) {
                 @SuppressLint("WrongConstant")

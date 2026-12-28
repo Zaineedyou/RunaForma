@@ -46,7 +46,7 @@ object StartMenu {
     @JvmStatic
     fun b(
         view: View,
-        fVar: StartMenuWheelListener?,
+        fVar: StartMenuSetupTask?,
         startMenuViews: StartMenuViews,
         taskbarBtn: TaskbarBtn
     ): BottomSheetBehavior.BottomSheetCallback = object : BottomSheetBehavior.BottomSheetCallback() {

@@ -1,0 +1,328 @@
+package com.bellatrixos.widgets.runtime
+
+import android.graphics.Bitmap
+import android.util.Log
+import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.State
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableDoubleStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.structuralEqualityPolicy
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.toArgb
+import com.bellatrixos.linux.ShellResult
+import com.bellatrixos.theme.Setting
+import com.bellatrixos.theme.Style
+import com.bellatrixos.ui.EmbeddedBrowser
+import com.bellatrixos.ui.LauncherStyle
+import com.bellatrixos.ui.Palette
+import com.bellatrixos.ui.home.EmbeddedTerminal
+import com.bellatrixos.upgrade.writeAtomically
+import com.bellatrixos.widgets.HTTP_TOO_BIG
+import com.bellatrixos.widgets.lang.ASKS
+import com.bellatrixos.widgets.lang.Budget
+import com.bellatrixos.widgets.lang.Env
+import com.bellatrixos.widgets.lang.Ev
+import com.bellatrixos.widgets.lang.FALSE
+import com.bellatrixos.widgets.lang.Global
+import com.bellatrixos.widgets.lang.Host
+import com.bellatrixos.widgets.lang.Json
+import com.bellatrixos.widgets.lang.KeyNames
+import com.bellatrixos.widgets.lang.Lst
+import com.bellatrixos.widgets.lang.MAX_FPS
+import com.bellatrixos.widgets.lang.MAX_TEXT
+import com.bellatrixos.widgets.lang.Null
+import com.bellatrixos.widgets.lang.Num
+import com.bellatrixos.widgets.lang.Obj
+import com.bellatrixos.widgets.lang.OwlKind
+import com.bellatrixos.widgets.lang.PersistedValues
+import com.bellatrixos.widgets.lang.Program
+import com.bellatrixos.widgets.lang.SPEECH_ANYWHERE
+import com.bellatrixos.widgets.lang.Sprite
+import com.bellatrixos.widgets.lang.Str
+import com.bellatrixos.widgets.lang.TRUE
+import com.bellatrixos.widgets.lang.Trigger
+import com.bellatrixos.widgets.lang.TriggerKind
+import com.bellatrixos.widgets.lang.Value
+import com.bellatrixos.widgets.lang.WidgetError
+import com.bellatrixos.widgets.lang.bool
+import com.bellatrixos.widgets.lang.num
+import com.bellatrixos.widgets.lang.text
+import com.bellatrixos.widgets.lang.textFields
+import com.bellatrixos.widgets.lang.textOrNull
+import com.bellatrixos.widgets.lang.urlEncode
+import com.bellatrixos.widgets.runtime.WidgetInstance.Companion.MAX_EACH_RUNS
+import com.bellatrixos.widgets.runtime.WidgetInstance.Companion.MAX_TRIGGER_RUNS
+import com.bellatrixos.widgets.runtime.WidgetInstance.Companion.MAX_WS_QUEUE
+import com.bellatrixos.widgets.runtime.WidgetInstance.Companion.MAX_WS_QUEUE_TEXT
+import com.bellatrixos.widgets.runtime.WidgetInstance.Companion.WS_MAX_RETRY_MS
+import com.bellatrixos.widgets.runtime.WidgetInstance.Companion.WS_RETRY_MS
+import com.bellatrixos.widgets.runtime.WidgetInstance.Companion.WS_STEADY_MS
+import java.io.File
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.conflate
+import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.merge
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.selects.select
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
+
+/**
+ * Runs [block] until it ends or the page stops being live; true if it ended
+ * on its own. Its failures are reported, never thrown.
+ */
+internal suspend fun WidgetInstance.untilPaused(
+    active: () -> Boolean,
+    g: Global.Source,
+    block: suspend () -> Unit,
+): Boolean {
+    var ended = false
+    coroutineScope {
+        val reader =
+            launch {
+                try {
+                    block()
+                } catch (e: Exception) {
+                    // Pausing cancels the listener; that's no error.
+                    if (e is kotlinx.coroutines.CancellationException) throw e
+                    report("${g.name}: ${e.message ?: e}")
+                }
+                ended = true
+            }
+        val pause = launch { snapshotFlow { active() }.first { !it } }
+        select {
+            reader.onJoin {}
+            pause.onJoin {}
+        }
+        reader.cancel()
+        pause.cancel()
+    }
+    return ended
+}
+
+/**
+ * A ws(...) source while its page is live: connected to what its URL, headers and pin say now, again
+ * whenever they change, and again after the connection ends or breaks, waiting longer each time it
+ * fails soon after connecting. A null URL keeps it closed. Each message becomes its value and runs its
+ * `on … each` triggers, here on the main thread, in the order they came.
+ */
+internal suspend fun WidgetInstance.listen(
+    slot: Int,
+    g: Global.Source,
+) {
+    // {out, open, err} with status; out keeps the last message while it reconnects, and across a reload.
+    var out: Value = (read(slot) as? Obj)?.fields?.get("out") ?: Null
+    fun status(
+        open: Boolean,
+        err: String,
+    ) {
+        if (g.status) write(slot, Obj(mapOf("out" to out, "open" to bool(open), "err" to Str(err))))
+    }
+    val each = program.triggers.withIndex().filter { it.value.each == slot }
+    snapshotFlow {
+        val url = eval(g.arg!!, root, g.name)
+        Triple(url, g.headers?.let { eval(it, root, g.name) }.textFields(), g.pin?.let { eval(it, root, g.name) }.textOrNull())
+    }.collectLatest { (url, headers, pin) ->
+        if (url == Null) return@collectLatest status(false, "")
+        val job = currentCoroutineContext()[Job]
+        var wait = WS_RETRY_MS
+        while (true) {
+            val began = System.currentTimeMillis()
+            // The server ending it with 1000 isn't an error, though it may end each one at once.
+            var err = ""
+            // From the connection's thread: null once it's open, then each message, parsed there. A widget that
+            // can't keep up loses the oldest, and hears so.
+            val messages = WsInbox<Value?>(MAX_WS_QUEUE, MAX_WS_QUEUE_TEXT)
+            // Binary messages aren't read; the first one wakes the loop to say so.
+            val binary = java.util.concurrent.atomic.AtomicBoolean()
+            try {
+                coroutineScope {
+                    launch {
+                        var binaryTold = false
+                        messages.take({ report("${g.name}: messages came faster than the widget took them; the oldest were skipped") }) { m ->
+                            if (!binaryTold && binary.get()) {
+                                binaryTold = true
+                                report("${g.name}: the server sends binary messages, which ws(...) skips; only text ones become its value")
+                            }
+                            if (m == null) return@take status(true, "")
+                            if (g.status) {
+                                out = m
+                                status(true, "")
+                            } else {
+                                write(slot, m)
+                            }
+                            sample(g)
+                            for ((i, t) in each) fire(i, t, listOf(m, Null))
+                        }
+                    }
+                    try {
+                        services.webSocket(
+                            url.toString(),
+                            headers,
+                            pin,
+                            opened = { send ->
+                                // A connection that opened just as the page left is already closing.
+                                if (job?.isActive != false) {
+                                    senders[slot] = send
+                                    messages.put(null, 0)
+                                }
+                            },
+                            onText = { text -> messages.put(if (g.json) Json.parseOrText(text) else Str(text), text.length) },
+                            onBinary = { if (binary.compareAndSet(false, true)) messages.put(null, 0) },
+                        )
+                    } finally {
+                        // What came before it ended is still taken in.
+                        messages.close()
+                    }
+                }
+            } catch (e: java.io.IOException) {
+                err = e.message ?: e.toString()
+                if (!g.status) report("${g.name}: $err")
+            } finally {
+                senders.remove(slot)
+                // Closed as the page left too, so `when x.open` greets the next connection.
+                status(false, err)
+            }
+            // A connection that held for a while starts the waits over; one that keeps failing waits up to a minute.
+            if (System.currentTimeMillis() - began > WS_STEADY_MS) wait = WS_RETRY_MS
+            delay(wait)
+            wait = (wait * 2).coerceAtMost(WS_MAX_RETRY_MS)
+        }
+    }
+}
+
+/**
+ * Runs the triggers. `every` ticks only while the page is live, like the
+ * sources; `at`, `when` and `on` react whenever what they read changes.
+ */
+internal fun WidgetInstance.startTriggers(
+    scope: CoroutineScope,
+    active: () -> Boolean,
+) {
+    program.triggers.forEachIndexed { i, t ->
+        // `on feed each` runs from feed's connection, for each message (see listen).
+        if (t.each != null) return@forEachIndexed
+        // `every frame` runs from the frame clock (see frame).
+        if (t.kind == TriggerKind.FRAME) return@forEachIndexed
+        jobs +=
+            scope.launch {
+                when (t.kind) {
+                    TriggerKind.EVERY -> {
+                        // At least a second, as the compiler means it to be: a NaN interval would spin the main thread.
+                        val ms = (t.expr.const!!.num()!! * 1000).toLong().coerceAtLeast(1000)
+                        while (isActive) {
+                            snapshotFlow { active() }.first { it }
+                            delay(ms)
+                            if (active()) fire(i, t)
+                        }
+                    }
+                    TriggerKind.AT ->
+                        snapshotFlow { eval(t.expr, root, "at") }.collectLatest { v ->
+                            val at = v.num()?.takeIf { it > 0 } ?: return@collectLatest
+                            if (seen[i] == Num(at)) return@collectLatest
+                            // In steps: the clock behind delay stops while the phone sleeps, so one long wait would end late.
+                            while (true) {
+                                val left = (at * 1000).toLong() - System.currentTimeMillis()
+                                if (left <= 0) break
+                                delay(left.coerceAtMost(30_000))
+                            }
+                            seen[i] = Num(at)
+                            fire(i, t)
+                        }
+                    TriggerKind.WHEN ->
+                        snapshotFlow { eval(t.expr, root, "when").truthy }.collect { now ->
+                            val was = seen[i]?.truthy ?: false
+                            seen[i] = bool(now)
+                            if (now && !was) fire(i, t)
+                        }
+                    TriggerKind.FRAME -> Unit
+                    TriggerKind.ON ->
+                        snapshotFlow { eval(t.expr, root, "on") }.collect { v ->
+                            // Null is "still loading": neither a change nor something to compare with.
+                            if (v == Null) return@collect
+                            val old = seen[i]
+                            seen[i] = v
+                            if (old != null && old != v) {
+                                fire(i, t, listOf(v, old))
+                            } else if (old == null && t.first) {
+                                fire(i, t, listOf(v, Null))
+                            }
+                        }
+                }
+            }
+    }
+}
+
+internal fun WidgetInstance.fire(
+    i: Int,
+    t: Trigger,
+    values: List<Value> = emptyList(),
+) {
+    val each = t.each != null
+    when ((if (each) eachRuns else triggerRuns).check(i, System.nanoTime() / 1_000_000)) {
+        RunLimit.Verdict.RUN -> {}
+        RunLimit.Verdict.JUST_HELD ->
+            return report(
+                if (each) {
+                    "on … each ran over $MAX_EACH_RUNS times in a second; the messages past that were skipped"
+                } else {
+                    "${t.kind.word} ran over $MAX_TRIGGER_RUNS times in a second; does it change what it watches?"
+                },
+            )
+        RunLimit.Verdict.HELD -> return
+    }
+    inTrigger = true
+    // Only `on said.final`, marked so by the compiler, and only with the words this widget's dictation just heard.
+    byDictation = t.dictation && (values.firstOrNull() as? Str)?.v?.let { it == services.heard(this) } == true
+    try {
+        t.action.run(root, values)
+    } finally {
+        inTrigger = false
+        byDictation = false
+    }
+}
+
+/**
+ * Plays [src] (a URL, an asset or a guest file), or stops with "stop". A tile plays only when
+ * tapped: a trigger plays only while the app or the widget's screen is showing, so nothing on
+ * the home screen makes a sound on its own.
+ */
+internal fun WidgetInstance.sound(src: String) {
+    val n = ++sounds
+    if (src == "stop") return services.sound(this, null, null)
+    if (inTrigger && !foreground()) return report("sound(...) in a trigger plays only while the app or screen is open")
+    val scope = scope ?: return
+    scope.launch {
+        val (file, bytes) =
+            withContext(Dispatchers.IO) {
+                when {
+                    src.startsWith("https://") -> services.remoteFile(src) to null
+                    src.startsWith("asset:") -> null to program.asset(src.removePrefix("asset:"))
+                    else -> services.guestFile(src)?.takeIf { it.isFile } to null
+                }
+            }
+        if (n != sounds) return@launch
+        if (file == null && bytes == null) return@launch report("sound '$src' couldn't be ${if (src.startsWith("https://")) "downloaded" else "found"}")
+        services.sound(this@sound, file, bytes) { report("sound '$src' couldn't play: $it") }
+    }
+}

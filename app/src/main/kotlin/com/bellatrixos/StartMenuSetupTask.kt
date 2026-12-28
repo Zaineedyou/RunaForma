@@ -45,10 +45,10 @@ class StartMenuSetupTask(
                     AppExecutors.b().execute(Runnable {
                         val startMenuAdapter = com.bellatrixos.startmenu.StartMenuAdapter(mainActivity2, arrayList)
                         val handlerC = AppExecutors.c()
-                        val eVar2: e = eVar
-                        val gVar3: g = gVar
-                        val gVar4: g = gVar2
-                        val fVar2: f = fVar
+                        val eVar2: MainActivityListeners = eVar
+                        val gVar3: StartSearchHintConsumer = gVar
+                        val gVar4: StartSearchHintConsumer = gVar2
+                        val fVar2: StartMenuSetupTask = fVar
                         val startMenuViews2 = startMenuViews
                         val i3 = i2
                         handlerC.post {

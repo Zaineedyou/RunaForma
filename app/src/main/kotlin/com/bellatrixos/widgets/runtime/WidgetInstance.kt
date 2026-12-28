@@ -217,39 +217,39 @@ interface Services {
  */
 class WidgetInstance(
     val program: Program,
-    private val services: Services,
+    internal val services: Services,
     /** Reports runtime errors once per distinct message. */
-    private val onError: (String) -> Unit,
+    internal val onError: (String) -> Unit,
     /** Where `persist` state and histories are kept between runs. */
-    private val savedFile: File? = null,
+    internal val savedFile: File? = null,
     /** Where `secret` state is kept between runs, sealed by [Services.seal]. */
-    private val secretFile: File? = null,
+    internal val secretFile: File? = null,
     /** screen() and close(): opens or closes the widget's screen { }. */
-    private val onScreen: (Boolean) -> Unit = {},
+    internal val onScreen: (Boolean) -> Unit = {},
     /** Linux is installed and running; `optional` sources wait for it. Snapshot state. */
-    private val linux: () -> Boolean = { true },
+    internal val linux: () -> Boolean = { true },
     /** An app's window or the widget's screen is showing. Snapshot state. */
-    private val foreground: () -> Boolean = { false },
+    internal val foreground: () -> Boolean = { false },
 ) : Host {
     override val budget = Budget()
     val root = Env.root(this)
-    private val frameTime = mutableDoubleStateOf(0.0)
+    internal val frameTime = mutableDoubleStateOf(0.0)
     /** Whether anything read `time` since the frame clock last set it; see [awaitTimeRead]. */
     @Volatile var timeRead = true
-    private val timeWake = Channel<Unit>(Channel.CONFLATED)
+    internal val timeWake = Channel<Unit>(Channel.CONFLATED)
     /** The parked frame clock's start, or [RUNNING]; see [awaitTimeRead]. */
-    @Volatile private var parkedStart = RUNNING
+    @Volatile internal var parkedStart = RUNNING
     /** The latest time a read got while the clock was parked. */
-    @Volatile private var parkedTime = 0.0
-    private val cells = arrayOfNulls<State<Value>>(program.globals.size)
-    private val images = WidgetImages(program, services, ::report)
-    private val fonts = WidgetFonts(program, services, ::report)
+    @Volatile internal var parkedTime = 0.0
+    internal val cells = arrayOfNulls<State<Value>>(program.globals.size)
+    internal val images = WidgetImages(program, services, ::report)
+    internal val fonts = WidgetFonts(program, services, ::report)
 
     /** Where the sources run; set by [start]. */
-    private var scope: CoroutineScope? = null
+    internal var scope: CoroutineScope? = null
 
     /** Parsed `sprite` art by its rows value; a let or a literal keeps the same value from frame to frame. */
-    private val sprites = java.util.IdentityHashMap<Value, Sprite>()
+    internal val sprites = java.util.IdentityHashMap<Value, Sprite>()
 
     /** The runs of [rows], parsed once; called while drawing, on the main thread. */
     fun sprite(rows: Value): Sprite {
@@ -264,21 +264,21 @@ class WidgetInstance(
 
     /** Bumped on every global write, so a native surface can restyle itself from state and sources that changed. */
     val revision = mutableIntStateOf(0)
-    private val jobs = ArrayList<Job>()
-    private val reported = HashSet<String>()
+    internal val jobs = ArrayList<Job>()
+    internal val reported = HashSet<String>()
 
     /** The tile's grid cells and size in dp, set by the home screen as it lays the tile out or it's resized. */
-    private val tileSize = mutableStateOf(listOf<Double?>(null, null, null, null), structuralEqualityPolicy())
+    internal val tileSize = mutableStateOf(listOf<Double?>(null, null, null, null), structuralEqualityPolicy())
 
     /** Slots of `state ... persist` and `history(...) persist`. */
-    private val persisted = PersistedValues.slots(program)
+    internal val persisted = PersistedValues.slots(program)
 
-    private var lastSaved: List<Value>? = null
+    internal var lastSaved: List<Value>? = null
 
     /** Slots of `state ... secret`, kept in [secretFile]. */
-    private val secrets = program.globals.indices.filter { (program.globals[it] as? Global.State)?.secret == true }
+    internal val secrets = program.globals.indices.filter { (program.globals[it] as? Global.State)?.secret == true }
 
-    private var lastSealed: List<Value>? = null
+    internal var lastSealed: List<Value>? = null
 
     init {
         program.globals.forEachIndexed { i, g ->
@@ -296,7 +296,7 @@ class WidgetInstance(
         unseal()
     }
 
-    private fun unseal() {
+    internal fun unseal() {
         val file = secretFile?.takeIf { secrets.isNotEmpty() && it.exists() } ?: return
         // As if just written: one that can't be read (another install's key, or a keystore not ready yet) stays for the
         // next start, rather than being deleted as all unset, until a secret is set again.
@@ -310,52 +310,6 @@ class WidgetInstance(
             if ((saved[name] as? Obj)?.fields?.get("hosts") == hosts(name)) (saved[name] as Obj).fields["value"]?.let { write(i, it) }
         }
         lastSealed = secrets.map { read(it) }
-    }
-
-    /** The servers [name] is sent to, as kept with it. */
-    private fun hosts(name: String): Value = Lst(program.secretHosts[name].orEmpty().map { Str(it) })
-
-    /** Writes the secrets, sealed, if they changed; all unset deletes the file. From the writer and from [stop], so one at a time. */
-    @Synchronized
-    private fun seal(values: List<Value>) {
-        val file = secretFile ?: return
-        if (values == lastSealed) return
-        runCatching {
-            if (values.all { it == Null || it == Str("") }) {
-                file.delete()
-            } else {
-                val json =
-                    Json.write(
-                        Obj(
-                            secrets.indices.associate {
-                                val name = program.globals[secrets[it]].name
-                                name to Obj(mapOf("value" to values[it], "hosts" to hosts(name)))
-                            },
-                        ),
-                    ) ?: return
-                writeAtomically(file, services.seal(json.toByteArray()) ?: error("no key to encrypt them with"))
-            }
-            lastSealed = values
-        }.onFailure { report("couldn't keep the secrets: ${it.message}") }
-    }
-
-    private fun restore() {
-        val file = savedFile?.takeIf { persisted.isNotEmpty() && it.exists() } ?: return
-        val text = runCatching { file.readText() }.getOrNull() ?: return
-        for ((i, v) in PersistedValues.decode(program, text, System.currentTimeMillis() / 1000.0)) write(i, v)
-        lastSaved = persisted.map { read(it) }
-    }
-
-    /** Writes the persisted values if they changed since the last write. From the writer and from [stop], so one at a time. */
-    @Synchronized
-    private fun save(values: List<Value>) {
-        val file = savedFile ?: return
-        if (values == lastSaved) return
-        val text = PersistedValues.encode(program, values, System.currentTimeMillis() / 1000)
-        runCatching {
-            writeAtomically(file, text.toByteArray())
-            lastSaved = values
-        }.onFailure { report("couldn't save persisted values: ${it.message}") }
     }
 
     override fun read(slot: Int): Value = cells[slot]!!.value
@@ -385,7 +339,6 @@ class WidgetInstance(
 
     /** How many times drawing code has read `time`, so a Canvas can tell which of its ops did. */
     var timeReads = 0L
-        private set
 
     override fun time(): Double {
         timeReads++
@@ -430,7 +383,7 @@ class WidgetInstance(
     }
 
     /** The screen's size in dp, while it's open. */
-    private val screenSize = mutableStateOf(listOf<Double?>(null, null), structuralEqualityPolicy())
+    internal val screenSize = mutableStateOf(listOf<Double?>(null, null), structuralEqualityPolicy())
 
     fun setScreen(
         widthDp: Double,
@@ -440,22 +393,22 @@ class WidgetInstance(
     }
 
     /** How much of the screen's bottom the navigation bar covers, in dp: only an app with `edge` draws there. */
-    private val screenInset = mutableDoubleStateOf(0.0)
+    internal val screenInset = mutableDoubleStateOf(0.0)
 
     fun setScreenInset(dp: Double) {
         screenInset.doubleValue = dp
     }
 
     /** How much of the screen's top a camera cutout covers, in dp: only an app with `statusBar: false` draws there. */
-    private val screenTop = mutableDoubleStateOf(0.0)
+    internal val screenTop = mutableDoubleStateOf(0.0)
 
     fun setScreenTop(dp: Double) {
         screenTop.doubleValue = dp
     }
 
     /** How much of an edge face's left and right a camera cutout covers, in dp, in landscape. */
-    private val screenLeft = mutableDoubleStateOf(0.0)
-    private val screenRight = mutableDoubleStateOf(0.0)
+    internal val screenLeft = mutableDoubleStateOf(0.0)
+    internal val screenRight = mutableDoubleStateOf(0.0)
 
     fun setScreenSides(
         left: Double,
@@ -493,16 +446,6 @@ class WidgetInstance(
                 else -> null
             }
         return v?.let { Num(Math.round(it).toDouble()) } ?: Null
-    }
-
-    /** The style setting [tile]'s gapsIn, gapsOut or borderWidth reads: the widgets', but the extra keys' own gapsOut and borderWidth in a keybar. */
-    private fun frameSetting(name: String): Setting.Number {
-        val keybar = program.kind == OwlKind.Keybar
-        return when (name) {
-            "gapsIn" -> Style.GAPS_IN
-            "gapsOut" -> if (keybar) Style.KEYBAR_GAPS_OUT else Style.GAPS_OUT
-            else -> if (keybar) Style.KEYBAR_BORDER_WIDTH else Style.TILE_BORDER_WIDTH
-        }
     }
 
     var time: Double
@@ -615,15 +558,14 @@ class WidgetInstance(
      * Rolling average of Canvas/Shader draw time, with what the frame's tick set off before it. Over budget halves the
      * widget's animation frame rate; well under it again, full rate comes back.
      */
-    private var drawAverage = 0.0
+    internal var drawAverage = 0.0
 
     /** Draws recorded so far; the first ones run before the JIT has compiled the drawing code, and don't count. */
-    private var draws = 0
+    internal var draws = 0
 
     var slow = false
-        private set
 
-    private var reportedSlow = false
+    internal var reportedSlow = false
 
     /**
      * What a frame-clock tick sets off before the drawing: lets and conditions reading `time` are worked out in
@@ -631,9 +573,9 @@ class WidgetInstance(
      * Galaxy Tab A8, which left it a hair under budget, animating at full rate or half by chance). Counted from a tick
      * to the next draw, so a widget that isn't animating never adds any.
      */
-    private var tickNanos = 0L
-    private var ticked = false
-    private var timedEvals = 0
+    internal var tickNanos = 0L
+    internal var ticked = false
+    internal var timedEvals = 0
 
     @PublishedApi
     internal var inDraw = false
@@ -666,13 +608,6 @@ class WidgetInstance(
             slow = false
         }
     }
-
-    /**
-     * An app that asks for the top rate keeps it however long it draws: it has the screen to itself while it's used, and a
-     * game at half rate lags behind the finger. Widgets, faces and panels on home keep the governor, which holds the home
-     * screen smooth and the battery spared.
-     */
-    private fun keepsFullRate() = program.kind == OwlKind.App && program.fps != null && frameRate() >= MAX_FPS
 
     /** Evaluates [ev], turning errors into null plus a report; a broken binding never takes the launcher down. */
     fun eval(
@@ -767,15 +702,13 @@ class WidgetInstance(
     fun loaded() = program.globals.indices.all { program.globals[it] !is Global.Source || read(it) != Null || paused[it] == true }
 
     /** Sources whose command or URL is null: they wait without a value, and count as loaded. */
-    private val paused = mutableStateMapOf<Int, Boolean>()
+    internal val paused = mutableStateMapOf<Int, Boolean>()
 
     /** Bumped by refresh(); each source loop wakes early when it changes. */
-    private val refreshes = MutableStateFlow(0)
-
-    private fun refresh() = refreshes.update { it + 1 }
+    internal val refreshes = MutableStateFlow(0)
 
     /** Sources running their command or fetch right now; what a pulled list's spinner waits for. */
-    private var fetches by mutableIntStateOf(0)
+    internal var fetches by mutableIntStateOf(0)
 
     /** Whether a source is fetching. Reads state, so it can be observed. */
     fun fetching() = fetches > 0
@@ -788,271 +721,19 @@ class WidgetInstance(
         scope: CoroutineScope,
         active: () -> Boolean,
     ) {
-        this.scope = scope
-        images.scope = scope
-        fonts.scope = scope
-        // A sound stops with the app's window or the screen it played in.
-        jobs +=
-            scope.launch {
-                var shown = foreground()
-                snapshotFlow { foreground() }.collect { now ->
-                    if (shown && !now) services.sound(this@WidgetInstance, null, null)
-                    shown = now
-                }
-            }
-        if (secrets.isNotEmpty() && secretFile != null) {
-            jobs +=
-                scope.launch {
-                    snapshotFlow { secrets.map { read(it) } }.collect { values -> withContext(Dispatchers.IO) { seal(values) } }
-                }
-        }
-        if (persisted.isNotEmpty() && savedFile != null) {
-            // At most one write every few seconds, however fast the sources sample.
-            jobs +=
-                scope.launch {
-                    snapshotFlow { persisted.map { read(it) } }.conflate().collect { values ->
-                        withContext(Dispatchers.IO) { save(values) }
-                        delay(5000)
-                    }
-                }
-        }
-        startTriggers(scope, active)
-        program.globals.forEachIndexed { slot, g ->
-            if (g !is Global.Source) return@forEachIndexed
-            jobs +=
-                scope.launch {
-                    // The command or URL a cmd or http source last ran, and when; whether it must run again now.
-                    var last: Value? = null
-                    var lastAt = 0L
-                    var lastWait = 0L
-                    var due = true
-                    while (isActive) {
-                        snapshotFlow { active() }.first { it }
-                        if (g.optional && !linux()) {
-                            // Waits for Linux, without a value; the widget reads `linux` to say why.
-                            write(slot, Null)
-                            snapshotFlow { linux() }.first { it }
-                            continue
-                        }
-                        val pushed =
-                            when {
-                                g.kind == "android.speech" -> services.speechUpdates(this@WidgetInstance)
-                                g.kind.startsWith("android.") -> services.androidUpdates(g.kind.removePrefix("android."))
-                                else -> null
-                            }
-                        if (pushed != null) {
-                            // Listens while on screen, like a stream, instead of polling. A source that
-                            // fails or closes on its own waits before subscribing again, not in a tight loop.
-                            val ended =
-                                untilPaused(active, g) {
-                                    pushed.collect { v ->
-                                        write(slot, v)
-                                        sample(g)
-                                    }
-                                }
-                            if (ended) delay(PUSHED_RETRY_MS)
-                            continue
-                        }
-                        when (g.kind) {
-                            "stream" -> {
-                                val command = eval(g.arg!!, root, g.name)
-                                if (command == Null) {
-                                    // Built from a value still loading: it waits for it, rather than running "null".
-                                    untilPaused(active, g) { snapshotFlow { eval(g.arg!!, root, g.name) }.first { it != Null } }
-                                    continue
-                                }
-                                // Off screen: stop listening (the process stops once nobody listens). A command built from
-                                // state starts anew when it changes, as a cmd's runs again: it kept printing for the old value.
-                                val current = if (g.arg!!.const == null) ({ active() && eval(g.arg!!, root, g.name) == command }) else active
-                                val ended = untilPaused(current, g) { services.stream(command.toString()) { line -> set(slot, g, line) } }
-                                if (ended) delay(5000) // the command exited: restart it, but not in a tight loop
-                            }
-                            "ws" -> untilPaused(active, g) { listen(slot, g) }
-                            "file" ->
-                                untilPaused(active, g) {
-                                    // A path built from state is watched anew when it changes.
-                                    snapshotFlow { eval(g.arg!!, root, g.name) }.collectLatest { path ->
-                                        if (path != Null) services.fileUpdates(path.toString()).collect { text -> set(slot, g, text) }
-                                    }
-                                }
-                            else -> {
-                                val seen = refreshes.value
-                                val built = g.arg?.takeIf { it.const == null }
-                                val arg = built?.let { eval(it, root, g.name) }
-                                if (arg == Null) {
-                                    // A null command or URL pauses the source, keeping its value, until it's something again.
-                                    paused[slot] = true
-                                    untilPaused(active, g) { snapshotFlow { eval(built, root, g.name) }.first { it != Null } }
-                                    paused.remove(slot)
-                                    due = false
-                                    continue
-                                }
-                                // An interval of NaN ("NaN" is a number) would be 0: a % by zero for a clock, a busy loop otherwise.
-                                val wait = (g.every * 1000).toLong().coerceAtLeast(100)
-                                // Back to what it last ran, within the interval (a tab shown again): its value still holds.
-                                if (due || arg != last || System.currentTimeMillis() >= lastAt + lastWait) {
-                                    last = arg
-                                    lastAt = System.currentTimeMillis()
-                                    // A failed fetch (offline, or a server's rate limit) is tried again in half a minute.
-                                    fetches++
-                                    val fetched =
-                                        try {
-                                            update(slot, g)
-                                        } finally {
-                                            fetches--
-                                        }
-                                    lastWait = if (fetched) wait else minOf(wait, RETRY_MS)
-                                }
-                                // Clocks tick on the second (or minute) boundary so displays change in step;
-                                // other intervals count from the start of the update, however long it took.
-                                val target = if (g.kind == "clock") wait - System.currentTimeMillis() % wait else (lastAt + lastWait - System.currentTimeMillis()).coerceAtLeast(0)
-                                // Sleeps until the interval is up, a refresh() wakes it early, or what it runs changes
-                                // (a coin tapped, a tab opened): then it runs at once, not at the next interval.
-                                val changed = built?.let { snapshotFlow { eval(it, root, g.name) }.filter { v -> v != arg }.map { false } } ?: emptyFlow()
-                                due = withTimeoutOrNull(target) { merge(refreshes.filter { it != seen }.map { true }, changed).first() } ?: true
-                                // A command built from something that changes all the time runs at most once a second.
-                                if (built != null && !due) delay((lastAt + MIN_RERUN_MS - System.currentTimeMillis()).coerceAtLeast(0))
-                            }
-                        }
-                    }
-                }
-        }
-    }
-
-    /**
-     * Runs [block] until it ends or the page stops being live; true if it ended
-     * on its own. Its failures are reported, never thrown.
-     */
-    private suspend fun untilPaused(
-        active: () -> Boolean,
-        g: Global.Source,
-        block: suspend () -> Unit,
-    ): Boolean {
-        var ended = false
-        coroutineScope {
-            val reader =
-                launch {
-                    try {
-                        block()
-                    } catch (e: Exception) {
-                        // Pausing cancels the listener; that's no error.
-                        if (e is kotlinx.coroutines.CancellationException) throw e
-                        report("${g.name}: ${e.message ?: e}")
-                    }
-                    ended = true
-                }
-            val pause = launch { snapshotFlow { active() }.first { !it } }
-            select {
-                reader.onJoin {}
-                pause.onJoin {}
-            }
-            reader.cancel()
-            pause.cancel()
-        }
-        return ended
+        startTimersAndListeners(scope, active)
     }
 
     /** Per trigger, what it last saw: the time an `at` ran for, whether a `when` held, the value an `on` had. */
-    private val seen = arrayOfNulls<Value>(program.triggers.size)
+    internal val seen = arrayOfNulls<Value>(program.triggers.size)
 
-    private val triggerRuns = RunLimit(program.triggers.size, MAX_TRIGGER_RUNS)
+    internal val triggerRuns = RunLimit(program.triggers.size, MAX_TRIGGER_RUNS)
 
     /** `on … each` runs once a message, so it may run more often than other triggers. */
-    private val eachRuns = RunLimit(program.triggers.size, MAX_EACH_RUNS)
+    internal val eachRuns = RunLimit(program.triggers.size, MAX_EACH_RUNS)
 
     /** How to send on each ws(...) source's connection while it's open, by slot. */
-    private val senders = java.util.concurrent.ConcurrentHashMap<Int, (String) -> Boolean>()
-
-    /**
-     * A ws(...) source while its page is live: connected to what its URL, headers and pin say now, again
-     * whenever they change, and again after the connection ends or breaks, waiting longer each time it
-     * fails soon after connecting. A null URL keeps it closed. Each message becomes its value and runs its
-     * `on … each` triggers, here on the main thread, in the order they came.
-     */
-    private suspend fun listen(
-        slot: Int,
-        g: Global.Source,
-    ) {
-        // {out, open, err} with status; out keeps the last message while it reconnects, and across a reload.
-        var out: Value = (read(slot) as? Obj)?.fields?.get("out") ?: Null
-        fun status(
-            open: Boolean,
-            err: String,
-        ) {
-            if (g.status) write(slot, Obj(mapOf("out" to out, "open" to bool(open), "err" to Str(err))))
-        }
-        val each = program.triggers.withIndex().filter { it.value.each == slot }
-        snapshotFlow {
-            val url = eval(g.arg!!, root, g.name)
-            Triple(url, g.headers?.let { eval(it, root, g.name) }.textFields(), g.pin?.let { eval(it, root, g.name) }.textOrNull())
-        }.collectLatest { (url, headers, pin) ->
-            if (url == Null) return@collectLatest status(false, "")
-            val job = currentCoroutineContext()[Job]
-            var wait = WS_RETRY_MS
-            while (true) {
-                val began = System.currentTimeMillis()
-                // The server ending it with 1000 isn't an error, though it may end each one at once.
-                var err = ""
-                // From the connection's thread: null once it's open, then each message, parsed there. A widget that
-                // can't keep up loses the oldest, and hears so.
-                val messages = WsInbox<Value?>(MAX_WS_QUEUE, MAX_WS_QUEUE_TEXT)
-                // Binary messages aren't read; the first one wakes the loop to say so.
-                val binary = java.util.concurrent.atomic.AtomicBoolean()
-                try {
-                    coroutineScope {
-                        launch {
-                            var binaryTold = false
-                            messages.take({ report("${g.name}: messages came faster than the widget took them; the oldest were skipped") }) { m ->
-                                if (!binaryTold && binary.get()) {
-                                    binaryTold = true
-                                    report("${g.name}: the server sends binary messages, which ws(...) skips; only text ones become its value")
-                                }
-                                if (m == null) return@take status(true, "")
-                                if (g.status) {
-                                    out = m
-                                    status(true, "")
-                                } else {
-                                    write(slot, m)
-                                }
-                                sample(g)
-                                for ((i, t) in each) fire(i, t, listOf(m, Null))
-                            }
-                        }
-                        try {
-                            services.webSocket(
-                                url.toString(),
-                                headers,
-                                pin,
-                                opened = { send ->
-                                    // A connection that opened just as the page left is already closing.
-                                    if (job?.isActive != false) {
-                                        senders[slot] = send
-                                        messages.put(null, 0)
-                                    }
-                                },
-                                onText = { text -> messages.put(if (g.json) Json.parseOrText(text) else Str(text), text.length) },
-                                onBinary = { if (binary.compareAndSet(false, true)) messages.put(null, 0) },
-                            )
-                        } finally {
-                            // What came before it ended is still taken in.
-                            messages.close()
-                        }
-                    }
-                } catch (e: java.io.IOException) {
-                    err = e.message ?: e.toString()
-                    if (!g.status) report("${g.name}: $err")
-                } finally {
-                    senders.remove(slot)
-                    // Closed as the page left too, so `when x.open` greets the next connection.
-                    status(false, err)
-                }
-                // A connection that held for a while starts the waits over; one that keeps failing waits up to a minute.
-                if (System.currentTimeMillis() - began > WS_STEADY_MS) wait = WS_RETRY_MS
-                delay(wait)
-                wait = (wait * 2).coerceAtMost(WS_MAX_RETRY_MS)
-            }
-        }
-    }
+    internal val senders = java.util.concurrent.ConcurrentHashMap<Int, (String) -> Boolean>()
 
     override fun send(
         slot: Int,
@@ -1061,97 +742,6 @@ class WidgetInstance(
         val text = if (message is Obj || message is Lst) Json.write(message, MAX_TEXT) ?: return report("send: a message with colors or functions in it isn't JSON") else message.toString()
         val send = senders[slot] ?: return report("send: ${program.globals[slot].name} isn't connected")
         if (!send(text)) report("send: ${program.globals[slot].name}'s connection is closing")
-    }
-
-    /**
-     * Runs the triggers. `every` ticks only while the page is live, like the
-     * sources; `at`, `when` and `on` react whenever what they read changes.
-     */
-    private fun startTriggers(
-        scope: CoroutineScope,
-        active: () -> Boolean,
-    ) {
-        program.triggers.forEachIndexed { i, t ->
-            // `on feed each` runs from feed's connection, for each message (see listen).
-            if (t.each != null) return@forEachIndexed
-            // `every frame` runs from the frame clock (see frame).
-            if (t.kind == TriggerKind.FRAME) return@forEachIndexed
-            jobs +=
-                scope.launch {
-                    when (t.kind) {
-                        TriggerKind.EVERY -> {
-                            // At least a second, as the compiler means it to be: a NaN interval would spin the main thread.
-                            val ms = (t.expr.const!!.num()!! * 1000).toLong().coerceAtLeast(1000)
-                            while (isActive) {
-                                snapshotFlow { active() }.first { it }
-                                delay(ms)
-                                if (active()) fire(i, t)
-                            }
-                        }
-                        TriggerKind.AT ->
-                            snapshotFlow { eval(t.expr, root, "at") }.collectLatest { v ->
-                                val at = v.num()?.takeIf { it > 0 } ?: return@collectLatest
-                                if (seen[i] == Num(at)) return@collectLatest
-                                // In steps: the clock behind delay stops while the phone sleeps, so one long wait would end late.
-                                while (true) {
-                                    val left = (at * 1000).toLong() - System.currentTimeMillis()
-                                    if (left <= 0) break
-                                    delay(left.coerceAtMost(30_000))
-                                }
-                                seen[i] = Num(at)
-                                fire(i, t)
-                            }
-                        TriggerKind.WHEN ->
-                            snapshotFlow { eval(t.expr, root, "when").truthy }.collect { now ->
-                                val was = seen[i]?.truthy ?: false
-                                seen[i] = bool(now)
-                                if (now && !was) fire(i, t)
-                            }
-                        TriggerKind.FRAME -> Unit
-                        TriggerKind.ON ->
-                            snapshotFlow { eval(t.expr, root, "on") }.collect { v ->
-                                // Null is "still loading": neither a change nor something to compare with.
-                                if (v == Null) return@collect
-                                val old = seen[i]
-                                seen[i] = v
-                                if (old != null && old != v) {
-                                    fire(i, t, listOf(v, old))
-                                } else if (old == null && t.first) {
-                                    fire(i, t, listOf(v, Null))
-                                }
-                            }
-                    }
-                }
-        }
-    }
-
-    private fun fire(
-        i: Int,
-        t: Trigger,
-        values: List<Value> = emptyList(),
-    ) {
-        val each = t.each != null
-        when ((if (each) eachRuns else triggerRuns).check(i, System.nanoTime() / 1_000_000)) {
-            RunLimit.Verdict.RUN -> {}
-            RunLimit.Verdict.JUST_HELD ->
-                return report(
-                    if (each) {
-                        "on … each ran over $MAX_EACH_RUNS times in a second; the messages past that were skipped"
-                    } else {
-                        "${t.kind.word} ran over $MAX_TRIGGER_RUNS times in a second; does it change what it watches?"
-                    },
-                )
-            RunLimit.Verdict.HELD -> return
-        }
-        inTrigger = true
-        // Only `on said.final`, marked so by the compiler, and only with the words this widget's dictation just heard.
-        byDictation = t.dictation && (values.firstOrNull() as? Str)?.v?.let { it == services.heard(this) } == true
-        try {
-            t.action.run(root, values)
-        } finally {
-            inTrigger = false
-            byDictation = false
-        }
     }
 
     /** Whether an `every frame` trigger needs the frame clock to keep ticking, whatever reads `time`. */
@@ -1174,38 +764,13 @@ class WidgetInstance(
     }
 
     /** A trigger's statements are running, not a tap's; see [sound]. */
-    private var inTrigger = false
+    internal var inTrigger = false
 
     /** An `on said.final` trigger ([Trigger.dictation]) is running for the text this widget's dictation just heard, which it may type. */
-    private var byDictation = false
+    internal var byDictation = false
 
     /** sound(...)s asked for so far: a clip still downloading doesn't play over a later one. */
-    private var sounds = 0
-
-    /**
-     * Plays [src] (a URL, an asset or a guest file), or stops with "stop". A tile plays only when
-     * tapped: a trigger plays only while the app or the widget's screen is showing, so nothing on
-     * the home screen makes a sound on its own.
-     */
-    private fun sound(src: String) {
-        val n = ++sounds
-        if (src == "stop") return services.sound(this, null, null)
-        if (inTrigger && !foreground()) return report("sound(...) in a trigger plays only while the app or screen is open")
-        val scope = scope ?: return
-        scope.launch {
-            val (file, bytes) =
-                withContext(Dispatchers.IO) {
-                    when {
-                        src.startsWith("https://") -> services.remoteFile(src) to null
-                        src.startsWith("asset:") -> null to program.asset(src.removePrefix("asset:"))
-                        else -> services.guestFile(src)?.takeIf { it.isFile } to null
-                    }
-                }
-            if (n != sounds) return@launch
-            if (file == null && bytes == null) return@launch report("sound '$src' couldn't be ${if (src.startsWith("https://")) "downloaded" else "found"}")
-            services.sound(this@WidgetInstance, file, bytes) { report("sound '$src' couldn't play: $it") }
-        }
-    }
+    internal var sounds = 0
 
     /** `owl-send <file> set name=value`: sets a state from outside; returns what went wrong, or null. */
     fun setState(
@@ -1279,14 +844,14 @@ class WidgetInstance(
      * Terminal nodes' sessions, by node. They keep running while the tile is
      * off screen, and end with the widget or when their command changes.
      */
-    private val terminals = HashMap<Any, EmbeddedTerminal>()
+    internal val terminals = HashMap<Any, EmbeddedTerminal>()
 
     /**
      * Browser nodes' pages, by node. They keep their page while the tile is off screen, and end with the widget or when
      * their url, script or zoom changes. Two at most: the compiler allows two Browsers in a file, never in a `for` or a
      * component, so each node has one page.
      */
-    private val browsers = HashMap<Any, EmbeddedBrowser>()
+    internal val browsers = HashMap<Any, EmbeddedBrowser>()
 
     fun terminal(
         node: Any,
@@ -1329,157 +894,58 @@ class WidgetInstance(
         if (secrets.isNotEmpty()) seal(secrets.map { read(it) })
     }
 
-    /** Runs [g] and writes its value; false when an http fetch failed, so it's tried again soon. */
-    private suspend fun update(
-        slot: Int,
-        g: Global.Source,
-    ): Boolean {
-        var fetched = true
-        val value: Value =
-            when (g.kind) {
-                "clock" -> Num(Math.floor(System.currentTimeMillis() / 1000.0))
-                "cmd", "http" -> {
-                    val target = eval(g.arg!!, root, g.name).toString()
-                    try {
-                        val r =
-                            if (g.kind == "http") {
-                                val headers = g.headers?.let { eval(it, root, g.name) }.textFields()
-                                val pin = g.pin?.let { eval(it, root, g.name) }.textOrNull()
-                                services.http(target, headers, g.timeout, pin = pin)
-                            } else {
-                                services.cmd(target, g.timeout)
-                            }
-                        // Up to a megabyte of JSON: parsed off the main thread.
-                        val out = if (g.json) withContext(Dispatchers.Default) { Json.parseOrText(r.out) } else Str(r.out)
-                        // A response too big now is as big in 30 seconds.
-                        fetched = g.kind != "http" || ok(g, r) || r.err == HTTP_TOO_BIG
-                        if (g.status) {
-                            Obj(mapOf("out" to out, "err" to Str(r.err), "code" to Num(r.code.toDouble()), "ok" to bool(ok(g, r))))
-                        } else {
-                            reportFailure(g, r)
-                            out
-                        }
-                    } catch (e: Exception) {
-                        if (e is kotlinx.coroutines.CancellationException) throw e
-                        report("${g.name}: ${e.message}")
-                        return g.kind != "http"
-                    }
-                }
-                else ->
-                    try {
-                        services.android(g.kind.removePrefix("android."))
-                    } catch (e: RuntimeException) {
-                        report("${g.name}: ${e.message ?: e}")
-                        return true
-                    }
-            }
-        write(slot, value)
-        sample(g)
-        return fetched
-    }
-
-    /**
-     * A timeout, or a non-zero exit that printed to stderr. A quiet non-zero
-     * exit is normal (grep finding nothing, xbps-install -un with no updates).
-     */
-    private fun ok(
-        g: Global.Source,
-        r: ShellResult,
-    ) = if (g.kind == "http") r.code in 200..299 else r.code == 0
-
-    private fun reportFailure(
-        g: Global.Source,
-        r: ShellResult,
-    ) {
-        when {
-            g.kind == "http" -> if (!ok(g, r)) report("${g.name}: ${httpFailure(r)}")
-            r.timedOut -> report("${g.name}: timed out after ${g.timeout}s; add `timeout 30s` to the source if it needs longer")
-            r.code != 0 && r.err.isNotBlank() -> report("${g.name}: ${commandFailure(r)}")
-        }
-    }
-
-    private fun set(
-        slot: Int,
-        g: Global.Source,
-        line: String,
-    ) {
-        write(slot, if (g.json) Json.parseOrText(line) else Str(line))
-        sample(g)
-    }
-
-    /** history()/prev() lets take a sample whenever any source changes. */
-    private fun sample(g: Global.Source) {
-        updates.intValue++
-        images.recheck(g.kind)
-        program.globals.forEachIndexed { i, g ->
-            if (g !is Global.Sampled) return@forEachIndexed
-            val v = eval(g.of, root, g.name)
-            if (v == Null) return@forEachIndexed
-            if (g.prev) {
-                val last = lastSample[i]
-                if (last != v) {
-                    write(i, last ?: Null)
-                    lastSample[i] = v
-                }
-            } else {
-                val list = (read(i) as? Lst)?.items.orEmpty()
-                write(i, Lst((list + v).takeLast(g.keep)))
-            }
-        }
-    }
-
-    private val lastSample = HashMap<Int, Value>()
+    internal val lastSample = HashMap<Int, Value>()
 
     companion object {
-        private const val SLOW_DRAW_NANOS = 4_000_000.0
+        internal const val SLOW_DRAW_NANOS = 4_000_000.0
 
         /** [parkedStart] while the frame clock runs. */
-        private const val RUNNING = Long.MIN_VALUE
+        internal const val RUNNING = Long.MIN_VALUE
 
         /** Draws at the start that aren't timed: about two seconds at full rate. */
-        private const val WARMUP_DRAWS = 120
+        internal const val WARMUP_DRAWS = 120
 
         /** The least time between two runs of a source whose command or URL is built from state. */
-        private const val MIN_RERUN_MS = 1_000L
+        internal const val MIN_RERUN_MS = 1_000L
 
         /** The longest step `every frame` gets, in seconds: a frame late by more is a pause, not motion. */
-        private const val MAX_FRAME_DT = 0.1
+        internal const val MAX_FRAME_DT = 0.1
 
         /** Runs per trigger per second before it's held back. */
-        private const val MAX_TRIGGER_RUNS = 10
+        internal const val MAX_TRIGGER_RUNS = 10
 
         /** How often an `on … each` may run in a second; the messages past that update the source alone. */
-        private const val MAX_EACH_RUNS = 100
+        internal const val MAX_EACH_RUNS = 100
 
         /** Messages a ws(...) source holds while the main thread is busy, before it drops the oldest. */
-        private const val MAX_WS_QUEUE = 256
+        internal const val MAX_WS_QUEUE = 256
 
         /** And characters of them in all: parsed, a few 1 MB messages take far more memory than their text. */
-        private const val MAX_WS_QUEUE_TEXT = 2L shl 20
+        internal const val MAX_WS_QUEUE_TEXT = 2L shl 20
 
         /** How long a ws(...) source waits before connecting again, at first and at most. */
-        private const val WS_RETRY_MS = 1_000L
-        private const val WS_MAX_RETRY_MS = 60_000L
+        internal const val WS_RETRY_MS = 1_000L
+        internal const val WS_MAX_RETRY_MS = 60_000L
 
         /** A connection that lasted this long was working, and the next one waits [WS_RETRY_MS] again. */
-        private const val WS_STEADY_MS = 30_000L
+        internal const val WS_STEADY_MS = 30_000L
 
         /** Distinct sprites kept per widget. */
-        private const val MAX_SPRITES = 64
+        internal const val MAX_SPRITES = 64
 
         /** How soon a failed http fetch is tried again, if its interval is longer. */
-        private const val RETRY_MS = 30_000L
+        internal const val RETRY_MS = 30_000L
 
         /** How soon a pushed Android source is subscribed to again after it failed or closed. */
-        private const val PUSHED_RETRY_MS = 1_000L
+        internal const val PUSHED_RETRY_MS = 1_000L
 
         /** How long a post(...) may take: a sign-in or a change, sent once and never retried. */
-        private const val POST_TIMEOUT_S = 30
+        internal const val POST_TIMEOUT_S = 30
     }
 }
 
 /** A request that failed, for a report: its status, or that it never got one. */
-private fun httpFailure(r: ShellResult) = "${if (r.code > 0) "HTTP ${r.code}" else "request failed"}: ${r.err}"
+internal fun httpFailure(r: ShellResult) = "${if (r.code > 0) "HTTP ${r.code}" else "request failed"}: ${r.err}"
 
 /** A command that failed, for a report: its exit code and the first lines it printed to stderr. */
-private fun commandFailure(r: ShellResult) = "exit ${r.code}: ${r.err.lines().take(3).joinToString(" / ")}"
+internal fun commandFailure(r: ShellResult) = "exit ${r.code}: ${r.err.lines().take(3).joinToString(" / ")}"

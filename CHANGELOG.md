@@ -9,6 +9,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Bel
 
 ## [Unreleased]
 
+### Added
+- `runaforma`, `runaforma-files`, `runaforma-voice` and `runaforma-edit` commands in the Linux guest. The `bellatrix` names still work and forward to them.
+
+### Changed
+- The launcher's config folder moved from `~/.config/bellatrix` to `~/.config/runaforma`. It is moved on the next start and the old path stays as a symlink, so existing scripts and widgets keep working.
+- Internal cleanup with no intended behavior change: files and classes with decompiler-style names (`a`, `b`, `C0054c` and the like) now have descriptive names, `Widgets.kt` is split by widget family, the probes in `DeviceInfo.kt` are split by topic, and parts of `MainActivity`, `WidgetInstance` and the OWL `Compiler` moved into per-topic files.
+
 ## [3.4.35] - 2026-12-25
 
 ### Changed
