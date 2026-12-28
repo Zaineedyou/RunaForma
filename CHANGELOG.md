@@ -9,6 +9,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Bel
 
 ## [Unreleased]
 
+## [3.4.36] - 2026-12-28
+
 ### Added
 - `runaforma`, `runaforma-files`, `runaforma-voice` and `runaforma-edit` commands in the Linux guest. The `bellatrix` names still work and forward to them.
 
