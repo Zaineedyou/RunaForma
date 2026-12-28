@@ -123,7 +123,7 @@ class DialogAppIcons : DialogFragment() {
             requireContext(), rows, R.layout.ui_dialog_icon_list,
             arrayOf("icon", "name"), intArrayOf(R.id.icon, R.id.name)
         )
-        adapter.setViewBinder(c(0))
+        adapter.setViewBinder(IconViewBinder(0))
         list.adapter = adapter
         list.onItemClickListener = AdapterView.OnItemClickListener { _, _, position, _ ->
             val pkg = rows[position]["packageName"] as? String
@@ -137,12 +137,12 @@ class DialogAppIcons : DialogFragment() {
                         L0?.setHasFixedSize(true)
                         L0?.layoutManager = GridLayoutManager(requireContext(), 5)
                         L0?.adapter = icons
-                        icons.y = AppIconAdapter.OnItemClickListener { name -> b(this).b(name) }
+                        icons.y = AppIconAdapter.OnItemClickListener { name -> IconImagePicker(this).b(name) }
                     }
                     M0?.visibility = View.GONE
                     L0?.visibility = View.VISIBLE
                     I0?.visibility = View.VISIBLE
-                    AppExecutors.d().execute { e(this@DialogAppIcons, 0).run() }
+                    AppExecutors.d().execute { IconListLoadTask(this@DialogAppIcons, 0).run() }
                 }
                 "gallery" -> launchPick(R0, null)
                 else -> {
@@ -186,7 +186,7 @@ class DialogAppIcons : DialogFragment() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        R0 = registerForActivityResult(ActivityResultContracts.StartActivityForResult(), b(this))
+        R0 = registerForActivityResult(ActivityResultContracts.StartActivityForResult(), IconImagePicker(this))
     }
 
     override fun onCreateView(

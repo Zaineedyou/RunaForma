@@ -123,7 +123,7 @@ class DialogAppEdit(
         }
         A?.setText(strF)
         z?.setText(strA)
-        IconEngine.b(v).c(str, a(0, this))
+        IconEngine.b(v).c(str, AppEditCallbacks(0, this))
         u?.setOnClickListener {
             if (B == null) {
                 val dialogAppIcons = DialogAppIcons()
@@ -135,7 +135,7 @@ class DialogAppEdit(
                     this.x?.alpha = 1.0f
                 }
                 dialogAppIcons.O0 = DialogAppIcons.SelectionPkgListener { name ->
-                    IconEngine.b(this.v).c(name, a(3, this))
+                    IconEngine.b(this.v).c(name, AppEditCallbacks(3, this))
                     this.F = true
                     this.x?.isEnabled = true
                     this.x?.alpha = 1.0f

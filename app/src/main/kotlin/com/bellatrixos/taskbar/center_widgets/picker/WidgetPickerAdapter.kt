@@ -58,7 +58,7 @@ class WidgetPickerAdapter(
         val density = x.resources.displayMetrics.densityDpi
         val drawable = info.loadPreviewImage(x, density) ?: info.loadIcon(x, density)
         viewHolder.u.setImageDrawable(drawable)
-        viewHolder.itemView.setOnClickListener(a(position, 0, this))
+        viewHolder.itemView.setOnClickListener(WidgetPickerClick(position, 0, this))
     }
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): RecyclerView.ViewHolder {

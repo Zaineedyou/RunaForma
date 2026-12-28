@@ -46,7 +46,7 @@ class UISound : Fragment() {
                 SharedPrefs.f4755a?.edit()?.putFloat("system_sound_volume", progress / 100.0f)?.apply()
             }
         })
-        s0?.setOnClickListener(C(0))
+        s0?.setOnClickListener(SoundSettingsClick(0))
         return view
     }
 }

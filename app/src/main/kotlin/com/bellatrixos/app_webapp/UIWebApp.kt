@@ -138,7 +138,7 @@ class UIWebApp : UIFragment(), BackPressHandler {
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         WindowSize.e(view, D0, T0, C0, F0, this)
-        IconEngine.b(x0).c(y0 ?: "", c(this))
+        IconEngine.b(x0).c(y0 ?: "", WebAppMenuActions(this))
         s0 = 1
         C0.setLoading(true)
 
@@ -171,16 +171,16 @@ class UIWebApp : UIFragment(), BackPressHandler {
             }
         })
 
-        window.f4870e = e(this, view)
+        window.f4870e = WebAppFocus(this, view)
         C0.setResizeBtnListener { onTitleBarButton(0) }
         C0.setReloadBtnListener { onTitleBarButton(1) }
         C0.setSettingsBtnListener { onTitleBarButton(2) }
         C0.setCloseBtnListener { onTitleBarButton(3) }
         C0.setMinimizeBtnListener { onTitleBarButton(4) }
         z0.setOnClickListener { onTitleBarButton(5) }
-        D0.setOnFocusListener(e(this, view))
+        D0.setOnFocusListener(WebAppFocus(this, view))
 
-        val resultCallback = c(this)
+        val resultCallback = WebAppMenuActions(this)
         J0 = registerForActivityResult(
             ActivityResultContracts.StartActivityForResult()
         ) { result: ActivityResult -> resultCallback.onActivityResult(result) }
@@ -391,7 +391,7 @@ class UIWebApp : UIFragment(), BackPressHandler {
                 if (S0 == null) {
                     val menu = UISettingsMenu(x0, E0)
                     S0 = menu
-                    menu.f4731d = c(this)
+                    menu.f4731d = WebAppMenuActions(this)
                     menu.setOnDismissListener { C0.B.isActivated = false }
                 }
                 val menu = S0 ?: return

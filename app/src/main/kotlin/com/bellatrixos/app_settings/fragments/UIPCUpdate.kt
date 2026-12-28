@@ -164,8 +164,8 @@ class UIPCUpdate : Fragment() {
         y0?.text = "${getString(R.string.settings_about_version)} ${BuildConfig.VERSION_NAME}"
         u0?.setOnClickListener { checkUpdates() }
         C0?.setSwitchChecked(SharedPrefs.f4755a?.getBoolean("system_notify_updates", false) ?: false)
-        A0?.setOnCardClickListener(w(this, 1))
-        B0?.setOnCardClickListener(w(this, 2))
+        A0?.setOnCardClickListener(UpdatePageClick(this, 1))
+        B0?.setOnCardClickListener(UpdatePageClick(this, 2))
         systemUpdates = view.findViewById(R.id.update_system)
         systemList = view.findViewById(R.id.update_system_list)
         systemCheck = view.findViewById(R.id.btn_system_check)
@@ -180,7 +180,7 @@ class UIPCUpdate : Fragment() {
         systemUpdate?.setOnClickListener { runtime?.updateSystem() }
         renderSystem()
         if (Global.B == 1) c0()
-        C0?.setOnSwitchCheckedChangeListener(com.bellatrixos.app_settings.fragments.u(2))
+        C0?.setOnSwitchCheckedChangeListener(com.bellatrixos.app_settings.fragments.SwitchValueSaver(2))
     }
 
     private fun checkUpdates() {
@@ -324,8 +324,8 @@ class UIPCUpdate : Fragment() {
             w0 = inflated
             val download = inflated.findViewById<TextView>(R.id.btn_download)
             val subtitle = inflated.findViewById<TextView>(R.id.subtitle_ui_card)
-            download.setOnClickListener(w(this, 3))
-            subtitle.setOnClickListener(w(this, 4))
+            download.setOnClickListener(UpdatePageClick(this, 3))
+            subtitle.setOnClickListener(UpdatePageClick(this, 4))
         }
     }
 

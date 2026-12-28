@@ -42,7 +42,7 @@ class FileOperations(context: Context) {
     @JvmField var c: TaskSuccessListener? = null
     @JvmField var f4925d: TaskFailedListener? = null
     @JvmField val f4926e: UIDialogProgress = UIDialogProgress(context, R.style.UIDialogTransparent)
-    @JvmField var f4927f: h? = null
+    @JvmField var f4927f: FileNameTask? = null
     @JvmField var g: ConflictAction = ConflictAction.u
     @JvmField var f4928h: Boolean = false
     @JvmField val b: Handler = Handler(Looper.getMainLooper())
@@ -141,7 +141,7 @@ class FileOperations(context: Context) {
     fun f(str: String, str2: String) {
         f4928h = true
         f4927f?.let { b.removeCallbacks(it) }
-        val runnable = h(this, str, str2)
+        val runnable = FileNameTask(this, str, str2)
         f4927f = runnable
         b.postDelayed(runnable, 400L)
     }

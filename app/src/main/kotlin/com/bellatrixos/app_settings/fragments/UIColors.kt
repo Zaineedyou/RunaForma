@@ -87,7 +87,7 @@ class UIColors : Fragment() {
         renderRecentSwatches(context)
         syncControlsFromColor(selectedColor, updateHex = true)
 
-        view.postDelayed(l(this, 0), 380L)
+        view.postDelayed(ColorsPageSetup(this, 0), 380L)
     }
 
     override fun onCreateView(

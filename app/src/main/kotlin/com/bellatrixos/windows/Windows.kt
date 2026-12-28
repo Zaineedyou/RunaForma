@@ -47,7 +47,7 @@ object Windows {
         tx.setCustomAnimations(0, R.anim.app_anim_close, 0, 0)
         tx.hide(existing)
         if (taskBarAdapter != null) {
-            tx.runOnCommit(a(taskBarAdapter, 2, fragment))
+            tx.runOnCommit(AppLaunchTask(taskBarAdapter, 2, fragment))
         }
         tx.runOnCommit { focusTopVisible(fragment) }
         i(manager, tx)

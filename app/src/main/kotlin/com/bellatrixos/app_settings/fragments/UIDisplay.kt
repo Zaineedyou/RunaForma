@@ -13,7 +13,7 @@ import android.widget.Toast
 import com.bellatrixos.R
 import com.bellatrixos.app_settings.UISettings
 import com.bellatrixos.app_settings.utils.SFragment
-import com.bellatrixos.app_settings.utils.b
+import com.bellatrixos.app_settings.utils.SettingsPostTask
 import com.bellatrixos.database.SharedPrefs
 import com.bellatrixos.interfaces.MainActivityIn
 import com.bellatrixos.variables.Global
@@ -61,7 +61,7 @@ class UIDisplay : SFragment() {
         Global.s = 1
         val context = t0 ?: return
         if (SharedPrefs.a(context) != f2) {
-            SharedPrefs.d(f2, k(1, this))
+            SharedPrefs.d(f2, SharedSettingsTask(1, this))
         }
     }
 
@@ -156,18 +156,18 @@ class UIDisplay : SFragment() {
                         B0?.isEnabled = false
                     }
                     1 -> {
-                        SharedPrefs.c(1, b(main, 2))
+                        SharedPrefs.c(1, SettingsPostTask(main, 2))
                         B0?.isEnabled = true
                     }
-                    2 -> SharedPrefs.c(2, b(main, 3))
+                    2 -> SharedPrefs.c(2, SettingsPostTask(main, 3))
                 }
             }
         })
         B0?.setOnSwitchCheckedChangeListener { _: CompoundButton?, checked: Boolean ->
             if (checked) {
-                SharedPrefs.c(3, b(main, 0))
+                SharedPrefs.c(3, SettingsPostTask(main, 0))
             } else {
-                SharedPrefs.c(1, b(main, 1))
+                SharedPrefs.c(1, SettingsPostTask(main, 1))
             }
         }
 
@@ -194,7 +194,7 @@ class UIDisplay : SFragment() {
                 }
             })
             y0?.setSwitchChecked(prefs.getInt("device_navigation_type", 1) == 0)
-            y0?.setOnSwitchCheckedChangeListener(q(1, this@UIDisplay))
+            y0?.setOnSwitchCheckedChangeListener(SettingsCheckListener(1, this@UIDisplay))
         }
 
         s0?.run()

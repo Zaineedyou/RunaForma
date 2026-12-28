@@ -32,13 +32,13 @@ class Scaling {
             ValueAnimator.ofInt(255, 0).apply {
                 duration = 180L
                 startDelay = 280L
-                addUpdateListener(f(textView, color, 1))
+                addUpdateListener(TextColorAnimator(textView, color, 1))
                 addListener(object : AnimatorListenerAdapter() {
                     override fun onAnimationEnd(animation: Animator) {
                         textView.text = str
                         ValueAnimator.ofInt(0, 255).apply {
                             duration = 200L
-                            addUpdateListener(f(textView, color, 0))
+                            addUpdateListener(TextColorAnimator(textView, color, 0))
                             start()
                         }
                     }

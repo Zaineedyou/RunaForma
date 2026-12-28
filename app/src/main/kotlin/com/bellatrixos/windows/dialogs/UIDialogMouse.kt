@@ -39,6 +39,6 @@ class UIDialogMouse(context: Context, @JvmField val u: MainActivityIn) :
                 Handler().postDelayed(Runnable { dismiss() }, 500L)
             })
         }
-        findViewById<Button>(R.id.btn_negative).setOnClickListener(a(this, 3))
+        findViewById<Button>(R.id.btn_negative).setOnClickListener(DialogButtonClick(this, 3))
     }
 }

@@ -6,7 +6,7 @@ import android.net.Uri
 import android.util.AttributeSet
 import androidx.appcompat.widget.AppCompatAutoCompleteTextView
 import com.bellatrixos.R
-import com.bellatrixos.app_browser.widgets.dialogs.a
+import com.bellatrixos.app_browser.widgets.dialogs.BrowserNavClick
 
 /** Address bar browser dengan tampilan URL terformat dan perilaku fokus. */
 class AddressBarView @JvmOverloads constructor(context: Context, attrs: AttributeSet? = null) :
@@ -49,7 +49,7 @@ class AddressBarView @JvmOverloads constructor(context: Context, attrs: Attribut
 
     init {
         isSingleLine = true
-        setOnClickListener(a(6, this))
+        setOnClickListener(BrowserNavClick(6, this))
     }
 
     /** A magnifier while typing, otherwise a lock for https, an "i" for http, a magnifier for the rest. */

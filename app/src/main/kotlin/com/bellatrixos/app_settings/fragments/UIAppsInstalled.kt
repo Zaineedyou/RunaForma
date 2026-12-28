@@ -25,7 +25,7 @@ class UIAppsInstalled : Fragment() {
     }
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
-        view.postDelayed(RunnableC0057f(this, 0), 380L)
+        view.postDelayed(InstalledAppsLoadTask(this, 0), 380L)
     }
 
     override fun onCreateView(

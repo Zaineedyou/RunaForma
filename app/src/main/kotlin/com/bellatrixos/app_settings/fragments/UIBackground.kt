@@ -41,7 +41,7 @@ class UIBackground : Fragment() {
     @JvmField var E0: UISettingsCardSpinnerCompact? = null
     @JvmField var A1: UISettingsCardSeekBar? = null
     @JvmField val F0 = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
-        C0059h(this).onActivityResult(result)
+        WallpaperPickerResult(this).onActivityResult(result)
     }
     @JvmField var s0: View? = null
     @JvmField var t0: Context? = null
@@ -71,7 +71,7 @@ class UIBackground : Fragment() {
         B0?.clipToOutline = true
         y0?.clipToOutline = true
         y0?.setImageBitmap(x0?.G())
-        view.postDelayed(i(this, 2), 380L)
+        view.postDelayed(WallpaperSettingsTask(this, 2), 380L)
         renderAdded()
     }
 

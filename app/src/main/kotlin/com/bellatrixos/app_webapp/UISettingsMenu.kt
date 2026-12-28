@@ -57,13 +57,13 @@ class UISettingsMenu(context: Context, installedApp: InstalledApp?) : PopupWindo
         f4730a = round((installedApp?.e() ?: Global.f4838e) * 100.0f).toInt()
         b = installedApp?.g() ?: 100
         a(b)
-        copyUrl.setOnClickListener(a(this, 0))
-        print.setOnClickListener(a(this, 2))
-        downloads.setOnClickListener(a(this, 3))
-        search.setOnClickListener(a(this, 4))
+        copyUrl.setOnClickListener(WebAppZoomClick(this, 0))
+        print.setOnClickListener(WebAppZoomClick(this, 2))
+        downloads.setOnClickListener(WebAppZoomClick(this, 3))
+        search.setOnClickListener(WebAppZoomClick(this, 4))
         siteSettings.setOnClickListener { dismiss(); f4731d?.a(12, 0) }
         f4732e = context.resources.getDimensionPixelOffset(R.dimen.ui_4dp)
-        c.setOnClickListener(a(this, 5))
+        c.setOnClickListener(WebAppZoomClick(this, 5))
     }
 
     fun a(i2: Int) {

@@ -27,7 +27,7 @@ class UIDisplayScale : Fragment() {
     }
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
-        view.postDelayed(t(this, 0), 380L)
+        view.postDelayed(DisplayScaleTask(this, 0), 380L)
     }
 
     override fun onCreateView(

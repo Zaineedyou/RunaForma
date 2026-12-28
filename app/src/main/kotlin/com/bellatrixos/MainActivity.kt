@@ -68,7 +68,7 @@ import androidx.recyclerview.widget.RecyclerView
 import com.bellatrixos.app_explorer.UIExplorer
 import com.bellatrixos.app_installer.IconManager
 import com.bellatrixos.app_installer.Installer
-import com.bellatrixos.app_settings.fragments.C
+import com.bellatrixos.app_settings.fragments.SoundSettingsClick
 import com.bellatrixos.app_settings.searchbar.SuggestionItem
 import com.bellatrixos.context_menu.UIContextMenu
 import com.bellatrixos.database.SharedPrefs
@@ -281,7 +281,7 @@ class MainActivity : AppCompatActivity(), MainActivityIn, OnVolumeChangeListener
             if (Global.f4840h && Global.g) {
                 ViewCompat.setOnApplyWindowInsetsListener(mainActivity.f0!!, null)
             }
-            mainActivity.f0?.post(k(this, this.u, 0))
+            mainActivity.f0?.post(TaskbarRestoreTask(this, this.u, 0))
             if (Global.t == null && Build.VERSION.SDK_INT >= 26) {
                 Global.v = DateTimeFormatter.ofPattern("EEEE, d MMMM").withZone(ZoneId.systemDefault())
                 Global.t = DateTimeFormatter.ofPattern("dd-MM-yyyy hh:mm a").withZone(ZoneId.systemDefault())
@@ -299,7 +299,7 @@ class MainActivity : AppCompatActivity(), MainActivityIn, OnVolumeChangeListener
             val mainActivity5 = mainActivity.W!!
             Languages.f4887a = mainActivity5.resources.getStringArray(R.array.language_codes)
             mainActivity5.resources.getStringArray(R.array.language_names)
-            AppExecutors.c().postDelayed(l(this, 0), 500L)
+            AppExecutors.c().postDelayed(StartMenuConfigTask(this, 0), 500L)
         }
     }
 
@@ -345,7 +345,7 @@ class MainActivity : AppCompatActivity(), MainActivityIn, OnVolumeChangeListener
     override fun F() {
         if (this.c0) {
             this.O0?.a()
-            this.M0?.D(c(this, 3))
+            this.M0?.D(DesktopSetupTask(this, 3))
         }
     }
 
@@ -384,8 +384,8 @@ class MainActivity : AppCompatActivity(), MainActivityIn, OnVolumeChangeListener
         } else {
             val handlerC = AppExecutors.c()
             val logonControllerArr = arrayOfNulls<LogonController>(1)
-            val aVar = com.bellatrixos.windows.a(logonControllerArr as Any, 1, this)
-            val bVar = com.bellatrixos.windows.b(logonControllerArr, this, viewGroup!!, handlerC, aVar, 1)
+            val aVar = com.bellatrixos.windows.AppLaunchTask(logonControllerArr as Any, 1, this)
+            val bVar = com.bellatrixos.windows.ShutdownScreenTask(logonControllerArr, this, viewGroup!!, handlerC, aVar, 1)
             logonController = LogonController(handlerC, bVar, aVar)
             logonControllerArr[0] = logonController
             handlerC.postDelayed(bVar, 800L)
@@ -527,8 +527,8 @@ class MainActivity : AppCompatActivity(), MainActivityIn, OnVolumeChangeListener
         } else {
             val handlerC = AppExecutors.c()
             val logonControllerArr = arrayOfNulls<LogonController>(1)
-            val aVar = com.bellatrixos.windows.a(logonControllerArr as Any, 0, this)
-            val bVar = com.bellatrixos.windows.b(logonControllerArr, this, viewGroup!!, handlerC, aVar, 0)
+            val aVar = com.bellatrixos.windows.AppLaunchTask(logonControllerArr as Any, 0, this)
+            val bVar = com.bellatrixos.windows.ShutdownScreenTask(logonControllerArr, this, viewGroup!!, handlerC, aVar, 0)
             logonController = LogonController(handlerC, bVar, aVar)
             logonControllerArr[0] = logonController
             handlerC.postDelayed(bVar, 800L)
@@ -849,7 +849,7 @@ class MainActivity : AppCompatActivity(), MainActivityIn, OnVolumeChangeListener
         val viewInflate = if (i3 != -1) layoutInflaterFrom.inflate(i3, linearLayout, false) else null
         if (viewInflate != null) {
             try {
-                val clickListener = com.bellatrixos.searchapp.a(this, 0)
+                val clickListener = com.bellatrixos.searchapp.SearchClick(this, 0)
                 @Suppress("UNCHECKED_CAST")
                 viewInflate.setOnClickListener(clickListener as? View.OnClickListener)
             } catch (_: Throwable) {}
@@ -891,7 +891,7 @@ class MainActivity : AppCompatActivity(), MainActivityIn, OnVolumeChangeListener
         view.isClickable = true
         view.isFocusable = true
         view.tag = "overlay_picker"
-        view.setOnClickListener(C(2))
+        view.setOnClickListener(SoundSettingsClick(2))
         viewGroup.addView(view)
         val fragmentTransactionD = fragmentManager.beginTransaction()
         if (!uIExplorer.isAdded) {
@@ -961,15 +961,15 @@ class MainActivity : AppCompatActivity(), MainActivityIn, OnVolumeChangeListener
         val file = File(strA)
         fileOperationsC.f(fileOperationsC.f4924a.getString(R.string.msg_files_title_delete), strB)
         // The callbacks are set before the delete starts, so a fast delete can't finish with nobody listening.
-        fileOperationsC.c = com.bellatrixos.desktop.e(desktopAdapter, desktopItem)
-        fileOperationsC.f4925d = com.bellatrixos.desktop.e(desktopAdapter, desktopItem)
+        fileOperationsC.c = com.bellatrixos.desktop.DesktopFileResult(desktopAdapter, desktopItem)
+        fileOperationsC.f4925d = com.bellatrixos.desktop.DesktopFileResult(desktopAdapter, desktopItem)
         // The deleter closes the progress dialog and reports back; the old reflective lookup of a class that
         // doesn't exist left the file in place and the dialog open.
-        FileOperations.f4923i?.execute(com.bellatrixos.windows.files.operations.g(fileOperationsC, listOf(file), 0))
+        FileOperations.f4923i?.execute(com.bellatrixos.windows.files.operations.FileListTask(fileOperationsC, listOf(file), 0))
     }
 
     override fun n() {
-        try { Handler(Looper.getMainLooper()).postDelayed(c(this, 0), 400L) } catch (_: Throwable) {}
+        try { Handler(Looper.getMainLooper()).postDelayed(DesktopSetupTask(this, 0), 400L) } catch (_: Throwable) {}
     }
 
     override fun n0(item: DesktopItem?) {
@@ -995,7 +995,7 @@ class MainActivity : AppCompatActivity(), MainActivityIn, OnVolumeChangeListener
             this.T0?.u = i2
         } else {
             this.O0?.a()
-            val bottomSheetCallbackB = StartMenu.b(this.U!!, f(this, i2, 0), this.S0!!, this.v0!!)
+            val bottomSheetCallbackB = StartMenu.b(this.U!!, StartMenuSetupTask(this, i2, 0), this.S0!!, this.v0!!)
             this.Z0?.let { this.U0?.removeBottomSheetCallback(it) }
             this.Z0 = bottomSheetCallbackB
             this.U0?.addBottomSheetCallback(bottomSheetCallbackB)
@@ -1246,7 +1246,7 @@ class MainActivity : AppCompatActivity(), MainActivityIn, OnVolumeChangeListener
         }
         // Declarative OWL skins live on the native views above, under one runtime. They do not replace home.
         OwlNativeSurfaces.attach(this)
-        ViewCompat.setOnApplyWindowInsetsListener(this.f0!!, e(this))
+        ViewCompat.setOnApplyWindowInsetsListener(this.f0!!, MainActivityListeners(this))
         val bottomSheetBehaviorX = BottomSheetBehavior.from(this.H0!!)
         this.U0 = bottomSheetBehaviorX
         bottomSheetBehaviorX.state = BottomSheetBehavior.STATE_HIDDEN
@@ -1256,7 +1256,7 @@ class MainActivity : AppCompatActivity(), MainActivityIn, OnVolumeChangeListener
         }
         val i8 = Build.VERSION.SDK_INT
         if (i8 >= 26) {
-            this.i1 = AppInstallReceiver(e(this))
+            this.i1 = AppInstallReceiver(MainActivityListeners(this))
             val intentFilter = IntentFilter()
             intentFilter.addAction("android.intent.action.PACKAGE_ADDED")
             intentFilter.addAction("android.intent.action.PACKAGE_REMOVED")
@@ -1273,7 +1273,7 @@ class MainActivity : AppCompatActivity(), MainActivityIn, OnVolumeChangeListener
             }
             this.h1 = true
         }
-        try { AppExecutors.b().execute(c(this, i3)) } catch (_: Throwable) {}
+        try { AppExecutors.b().execute(DesktopSetupTask(this, i3)) } catch (_: Throwable) {}
         this.f0?.viewTreeObserver?.addOnGlobalLayoutListener(AnonymousClass1(bundle))
         wallpaperChanged =
             registerNotExported(IntentFilter(Intent.ACTION_WALLPAPER_CHANGED)) {
@@ -1467,7 +1467,7 @@ class MainActivity : AppCompatActivity(), MainActivityIn, OnVolumeChangeListener
 
     override fun onRestoreInstanceState(savedInstanceState: Bundle) {
         super.onRestoreInstanceState(savedInstanceState)
-        this.f0?.post(h(0))
+        this.f0?.post(TaskbarUpdateTask(0))
     }
 
     override fun onResume() {
@@ -1601,7 +1601,7 @@ class MainActivity : AppCompatActivity(), MainActivityIn, OnVolumeChangeListener
             }
         }
         if (this.q1 == null) {
-            this.q1 = BatteryReceiver(e(this))
+            this.q1 = BatteryReceiver(MainActivityListeners(this))
         }
         val intentRegisterReceiver = this.q1?.let { registerReceiver(it, u1) }
         if (intentRegisterReceiver != null) {
@@ -1857,14 +1857,14 @@ class MainActivity : AppCompatActivity(), MainActivityIn, OnVolumeChangeListener
 
             try {
                 @Suppress("UNCHECKED_CAST")
-                searchAppAdapter.F = com.bellatrixos.searchapp.b(e(this), 0) as? com.bellatrixos.context_menu.OnItemClickListener<Any>
+                searchAppAdapter.F = com.bellatrixos.searchapp.SearchStartItemClick(MainActivityListeners(this), 0) as? com.bellatrixos.context_menu.OnItemClickListener<Any>
             } catch (_: Throwable) {}
             try {
                 @Suppress("UNCHECKED_CAST")
-                searchAppAdapter.E = com.bellatrixos.searchapp.c(0, e(this)) as? com.bellatrixos.context_menu.OnItemClickListener<Any>
+                searchAppAdapter.E = com.bellatrixos.searchapp.SearchResultClick(0, MainActivityListeners(this)) as? com.bellatrixos.context_menu.OnItemClickListener<Any>
             } catch (_: Throwable) {}
             try {
-                searchAppAdapter.D = com.bellatrixos.app_notepad.NotepadMenuCallback(g(this, 0), 2) as? com.bellatrixos.searchapp.OnFilterCompleteListener
+                searchAppAdapter.D = com.bellatrixos.app_notepad.NotepadMenuCallback(StartSearchHintConsumer(this, 0), 2) as? com.bellatrixos.searchapp.OnFilterCompleteListener
             } catch (_: Throwable) {}
 
             try {
@@ -1873,7 +1873,7 @@ class MainActivity : AppCompatActivity(), MainActivityIn, OnVolumeChangeListener
                 filter?.filter("")
             } catch (_: Throwable) {}
             try {
-                val touchListener = com.bellatrixos.searchapp.d(0)
+                val touchListener = com.bellatrixos.searchapp.SearchTouchListener(0)
                 @Suppress("UNCHECKED_CAST")
                 recyclerView.setOnTouchListener(touchListener as? View.OnTouchListener)
             } catch (_: Throwable) {}
@@ -1975,7 +1975,7 @@ class MainActivity : AppCompatActivity(), MainActivityIn, OnVolumeChangeListener
                 } catch (_: Throwable) {}
             }
             try {
-                val cl = com.bellatrixos.app_browser.widgets.dialogs.a(2, startMenuViews)
+                val cl = com.bellatrixos.app_browser.widgets.dialogs.BrowserNavClick(2, startMenuViews)
                 @Suppress("UNCHECKED_CAST")
                 startMenuViews.m.setOnClickListener(cl as? View.OnClickListener)
             } catch (_: Throwable) {}

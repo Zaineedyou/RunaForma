@@ -23,7 +23,7 @@ class NotepadEditorTasks(
                     if (!note.Q0 && scrollY > oldScrollY) note.Q0 = true
                 }
                 note.y0.setOnTouchListener(
-                    com.bellatrixos.app_explorer.navigation.c(1, note)
+                    com.bellatrixos.app_explorer.navigation.ClickTouchListener(1, note)
                 )
                 note.H0 = ViewTreeObserver.OnScrollChangedListener {
                     val layout: Layout = note.y0.layout ?: return@OnScrollChangedListener

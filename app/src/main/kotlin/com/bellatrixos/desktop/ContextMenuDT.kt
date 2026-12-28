@@ -3,7 +3,7 @@ package com.bellatrixos.desktop
 import android.content.Context
 import android.view.View
 import com.bellatrixos.R
-import com.bellatrixos.app_explorer.drives.d
+import com.bellatrixos.app_explorer.drives.DriveItemActions
 import com.bellatrixos.context_menu.UIContextMenu
 import com.bellatrixos.context_menu.UIMenuItem
 import com.bellatrixos.interfaces.MainActivityIn
@@ -51,7 +51,7 @@ object ContextMenuDT {
                 UIMenuItem(0, 15, R.drawable.menu_ic_brush_20_regular, context.getString(R.string.context_menu_personalize))
             )
         )
-        menu.c = d(mainActivityIn, context, desktopAdapter, filesRecyclerView, menu)
+        menu.c = DriveItemActions(mainActivityIn, context, desktopAdapter, filesRecyclerView, menu)
         menu.a(0)
         menu.f(view)
     }

@@ -55,7 +55,7 @@ class TrackSelections {
         selected = i2
     }
 
-    fun b(context: Context, view: View, exoPlayer: ExoPlayer?, mainActivityIn: MainActivityIn, dVar: d) {
+    fun b(context: Context, view: View, exoPlayer: ExoPlayer?, mainActivityIn: MainActivityIn, dVar: VideoControlTask) {
         if (exoPlayer == null) return
         val menu = mainActivityIn.l0() as? UIContextMenu ?: return
         val menuItems = menu.f4745d
@@ -98,7 +98,7 @@ class TrackSelections {
         }
         menu.d(UIContextMenu.OnMenuItemClickListener { _, which -> a(exoPlayer, which) })
         menu.a(R.style.AnimationDialogFadeUp)
-        menu.setOnDismissListener(a(0, dVar))
+        menu.setOnDismissListener(VideoPopupDismiss(0, dVar))
         menu.h(view)
     }
 }

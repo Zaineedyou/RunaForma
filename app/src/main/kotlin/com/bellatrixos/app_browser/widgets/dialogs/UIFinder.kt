@@ -113,7 +113,7 @@ class UIFinder(@JvmField val f4671e: Supplier<FinderTarget?>) {
         b?.let { container.startAnimation(it) }
         val edit = panel.findViewById<EditText>(R.id.edit_app_name)
         if (edit != null) {
-            edit.post(f(edit, 0))
+            edit.post(CursorToEndTask(edit, 0))
             if (Clipboard.f4649a) {
                 val manager = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
                 val clip = manager?.primaryClip

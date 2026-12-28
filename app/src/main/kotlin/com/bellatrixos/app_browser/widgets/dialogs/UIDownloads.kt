@@ -43,7 +43,7 @@ class UIDownloads(context: Context) : PopupWindow(context) {
         f4666d = view.findViewById(R.id.text_title)
         f4667e = view.findViewById(R.id.progress_bar)
         f4668f = view.findViewById(R.id.btn_open_downloads)
-        view.findViewById<ImageButton>(R.id.btn_close).setOnClickListener(a(1, this))
+        view.findViewById<ImageButton>(R.id.btn_close).setOnClickListener(BrowserNavClick(1, this))
         animationStyle = R.style.AnimationDialogMaterial
     }
 
@@ -68,7 +68,7 @@ class UIDownloads(context: Context) : PopupWindow(context) {
         val finalState = i2 == 3
         isOutsideTouchable = finalState
         setBackgroundDrawable(if (finalState) ColorDrawable(0) else null)
-        f4668f.setOnClickListener(c(this, context, 2))
+        f4668f.setOnClickListener(BrowserPopupClick(this, context, 2))
         f4665a?.b(i2)
         if (isShowing) {
             update()
@@ -87,7 +87,7 @@ class UIDownloads(context: Context) : PopupWindow(context) {
         if (Looper.myLooper() == Looper.getMainLooper()) {
             a(view, str, i2)
         } else {
-            AppExecutors.c().post(d(this, view, str ?: "", i2))
+            AppExecutors.c().post(DownloadActionTask(this, view, str ?: "", i2))
         }
     }
 }

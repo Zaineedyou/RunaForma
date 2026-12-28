@@ -20,7 +20,7 @@ import com.bellatrixos.windows.dialogs.UIDialog
 class UIAccounts : Fragment() {
     @JvmField var A0: TextView? = null
     @JvmField val B0 = registerForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
-        C0054c(0, this).onActivityResult(uri)
+        SharedSettingsCallback(0, this).onActivityResult(uri)
     }
     @JvmField var s0: Context? = null
     @JvmField var t0: String? = null
@@ -57,7 +57,7 @@ class UIAccounts : Fragment() {
             val context = s0 ?: return@setOnClickListener
             val dialog = UIDialog(context, getString(R.string.settings_accounts_user_name), getString(R.string.settings_accounts_name_update_subtitle))
             dialog.z = getString(R.string.settings_accounts_name_update_btn)
-            dialog.C = DialogInterfaceOnClickListenerC0055d(this, 0, dialog)
+            dialog.C = SettingsDialogClick(this, 0, dialog)
             dialog.setCanceledOnTouchOutside(true)
             dialog.x = getString(R.string.settings_accounts_name_update_hint)
             dialog.y = t0

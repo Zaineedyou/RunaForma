@@ -5,7 +5,7 @@ import android.animation.ValueAnimator
 import android.graphics.drawable.InsetDrawable
 import android.view.View
 import android.widget.RelativeLayout
-import com.bellatrixos.f
+import com.bellatrixos.StartMenuSetupTask
 import com.bellatrixos.startmenu.listeners.StartMenuBG
 import com.bellatrixos.widgets.TaskbarBtn
 import com.bellatrixos.windows.WinLogoDrawable

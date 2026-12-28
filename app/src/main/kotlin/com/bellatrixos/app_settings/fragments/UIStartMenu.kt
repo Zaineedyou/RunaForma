@@ -33,7 +33,7 @@ class UIStartMenu : Fragment() {
     }
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
-        view.postDelayed(k(2, this), 380L)
+        view.postDelayed(SharedSettingsTask(2, this), 380L)
     }
 
     fun a0(i2: Int) {

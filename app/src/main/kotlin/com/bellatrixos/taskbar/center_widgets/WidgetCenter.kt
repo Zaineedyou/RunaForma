@@ -118,7 +118,7 @@ class WidgetCenter(
         c.viewTreeObserver.addOnGlobalLayoutListener(object : android.view.ViewTreeObserver.OnGlobalLayoutListener {
             override fun onGlobalLayout() {
                 c.viewTreeObserver.removeOnGlobalLayoutListener(this)
-                com.bellatrixos.AppExecutors.d().execute(d(this@WidgetCenter, 0, b))
+                com.bellatrixos.AppExecutors.d().execute(WidgetCenterTask(this@WidgetCenter, 0, b))
             }
         })
         installAgentPicker()

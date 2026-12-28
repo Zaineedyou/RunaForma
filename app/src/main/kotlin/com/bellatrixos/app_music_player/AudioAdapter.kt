@@ -6,7 +6,7 @@ import android.view.ViewGroup
 import android.widget.TextView
 import androidx.recyclerview.widget.RecyclerView
 import com.bellatrixos.R
-import com.bellatrixos.app_explorer.navigation.d
+import com.bellatrixos.app_explorer.navigation.NavigationClick
 import java.util.Locale
 
 /** Daftar lagu di pemutar musik. */
@@ -46,7 +46,7 @@ class AudioAdapter(
             String.format(Locale.getDefault(), "%02d:%02d", minutes, rest)
         }
         view.isSelected = i2 == x
-        view.setOnClickListener(d(this, holder, audio, 1))
+        view.setOnClickListener(NavigationClick(this, holder, audio, 1))
     }
 
     override fun onCreateViewHolder(parent: ViewGroup, i2: Int): ViewHolder {

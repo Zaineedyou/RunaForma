@@ -66,10 +66,10 @@ class UIPersonalize : Fragment() {
         u0 = context as? MainActivityIn
         v0?.clipToOutline = true
         v0?.setImageBitmap(u0?.G())
-        x0?.setOnCardClickListener(z(this, 0))
-        y0?.setOnCardClickListener(z(this, 1))
-        z0?.setOnCardClickListener(z(this, 2))
-        A0?.setOnCardClickListener(z(this, 3))
+        x0?.setOnCardClickListener(PersonalizeCardClick(this, 0))
+        y0?.setOnCardClickListener(PersonalizeCardClick(this, 1))
+        z0?.setOnCardClickListener(PersonalizeCardClick(this, 2))
+        A0?.setOnCardClickListener(PersonalizeCardClick(this, 3))
         fontCard?.setOnCardClickListener { chooseFont() }
         showFont()
     }
@@ -168,7 +168,7 @@ class UIPersonalize : Fragment() {
         dialog.show()
         u0?.g0()
         w0?.a()
-        AppExecutors.d().execute(A(this, str, dialog, 0))
+        AppExecutors.d().execute(ThemeAndWallpaperTask(this, str, dialog, 0))
     }
 
     override fun onCreateView(
@@ -190,8 +190,8 @@ class UIPersonalize : Fragment() {
             val second = view.findViewById<ImageView>(R.id.dkTheme2)
             first.clipToOutline = true
             second.clipToOutline = true
-            first.setOnClickListener(z(this, 4))
-            second.setOnClickListener(z(this, 5))
+            first.setOnClickListener(PersonalizeCardClick(this, 4))
+            second.setOnClickListener(PersonalizeCardClick(this, 5))
         }
         return view
     }

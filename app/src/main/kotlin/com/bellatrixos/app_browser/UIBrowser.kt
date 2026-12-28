@@ -240,7 +240,7 @@ class UIBrowser : UIFragment(), BackPressHandler {
                 0
             )
             adapter.setDropDownViewResource(R.layout.app_browser_suggest)
-            adapter.setCursorToStringConverter(com.bellatrixos.n(1))
+            adapter.setCursorToStringConverter(com.bellatrixos.SharedSpinnerCallbacks(1))
             adapter.setViewBinder(object : SimpleCursorAdapter.ViewBinder {
                 override fun setViewValue(view: View, cursor: Cursor, columnIndex: Int): Boolean {
                     if (view.id == android.R.id.text1) {
@@ -248,7 +248,7 @@ class UIBrowser : UIFragment(), BackPressHandler {
                         val index = cursor.getColumnIndex("suggest_text_1")
                         if (delete != null && index >= 0) {
                             delete.setOnClickListener(
-                                com.bellatrixos.app_browser.utils.i(
+                                com.bellatrixos.app_browser.utils.InstallerClick(
                                     context,
                                     cursor.getString(index),
                                     addressBar,
@@ -305,7 +305,7 @@ class UIBrowser : UIFragment(), BackPressHandler {
             if (Clipboard.b == null || Clipboard.c == null) {
                 val manager = context.getSystemService("clipboard") as? ClipboardManager ?: return
                 Clipboard.b = manager
-                val listener = com.bellatrixos.app_browser.utils.b()
+                val listener = com.bellatrixos.app_browser.utils.ClipboardWatcher()
                 Clipboard.c = listener
                 manager.addPrimaryClipChangedListener(listener)
             }
@@ -364,7 +364,7 @@ class UIBrowser : UIFragment(), BackPressHandler {
         WindowSize.e(view, floating, d1, A0 ?: view, activity, this)
         B0 = Windows.d(d1, "UIBrowser")
         Extensions.browser = WeakReference(this)
-        val resizeListener = com.bellatrixos.app_browser.b(this, view)
+        val resizeListener = com.bellatrixos.app_browser.BrowserWindowFocus(this, view)
         d1.f4870e = resizeListener
         view.viewTreeObserver.addOnGlobalLayoutListener(AnonymousClass1(view))
         floating.setOnFocusListener(resizeListener)
@@ -374,7 +374,7 @@ class UIBrowser : UIFragment(), BackPressHandler {
         }
         V0 = registerForActivityResult(
             ActivityResultContracts.StartActivityForResult(),
-            com.bellatrixos.app_browser.c(this)
+            com.bellatrixos.app_browser.BrowserSettingsMenu(this)
         )
     }
 
@@ -555,11 +555,11 @@ class UIBrowser : UIFragment(), BackPressHandler {
             return
         }
         val dialog = DialogInstaller(context, title, url, null)
-        dialog.b = com.bellatrixos.app_browser.utils.a(
+        dialog.b = com.bellatrixos.app_browser.utils.InstallerMenuClick(
             web,
             context,
             activity,
-            com.bellatrixos.app_browser.e(0, this)
+            com.bellatrixos.app_browser.WebAppInstallResult(0, this)
         )
         val popup = dialog.f4656a
         popup.contentView?.measure(0, 0)
@@ -634,7 +634,7 @@ class UIBrowser : UIFragment(), BackPressHandler {
             val context = u0 ?: return
             val settings = DialogSettings(context, B0)
             E0 = settings
-            settings.f4658d = com.bellatrixos.app_browser.c(this)
+            settings.f4658d = com.bellatrixos.app_browser.BrowserSettingsMenu(this)
         }
         val settings = E0 ?: return
         val anchor = N0 ?: return

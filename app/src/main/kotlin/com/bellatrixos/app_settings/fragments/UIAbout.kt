@@ -104,7 +104,7 @@ class UIAbout : Fragment() {
                 }
                 v0?.setTitle(deviceNameText)
                 v0?.setSubtitle(Display.a(context))
-                v0?.setOnCardClickListener(ViewOnClickListenerC0052a(0, this@UIAbout))
+                v0?.setOnCardClickListener(SharedSettingsClick(0, this@UIAbout))
             }
         })
     }

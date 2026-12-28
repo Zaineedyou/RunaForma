@@ -66,16 +66,16 @@ class DialogSettings(context: Context, installedApp: InstalledApp?) : PopupWindo
         c = installedApp?.g() ?: 100
         a(c)
 
-        newTab.setOnClickListener(com.bellatrixos.app_browser.widgets.dialogs.b(this, 0))
-        about.setOnClickListener(com.bellatrixos.app_browser.widgets.dialogs.b(this, 2))
-        install.setOnClickListener(com.bellatrixos.app_browser.widgets.dialogs.b(this, 3))
-        print.setOnClickListener(com.bellatrixos.app_browser.widgets.dialogs.b(this, 4))
-        search.setOnClickListener(com.bellatrixos.app_browser.widgets.dialogs.b(this, 5))
-        translate.setOnClickListener(com.bellatrixos.app_browser.widgets.dialogs.b(this, 6))
+        newTab.setOnClickListener(com.bellatrixos.app_browser.widgets.dialogs.BrowserZoomClick(this, 0))
+        about.setOnClickListener(com.bellatrixos.app_browser.widgets.dialogs.BrowserZoomClick(this, 2))
+        install.setOnClickListener(com.bellatrixos.app_browser.widgets.dialogs.BrowserZoomClick(this, 3))
+        print.setOnClickListener(com.bellatrixos.app_browser.widgets.dialogs.BrowserZoomClick(this, 4))
+        search.setOnClickListener(com.bellatrixos.app_browser.widgets.dialogs.BrowserZoomClick(this, 5))
+        translate.setOnClickListener(com.bellatrixos.app_browser.widgets.dialogs.BrowserZoomClick(this, 6))
         siteSettings.setOnClickListener { dismiss(); f4658d?.a(12, 0) }
         addons.setOnClickListener { dismiss(); f4658d?.a(13, 0) }
         f4657a = context.resources.getDimensionPixelSize(R.dimen.ui_12dp)
-        g.setOnClickListener(com.bellatrixos.app_browser.widgets.dialogs.b(this, 7))
+        g.setOnClickListener(com.bellatrixos.app_browser.widgets.dialogs.BrowserZoomClick(this, 7))
     }
 
     fun a(i2: Int) {

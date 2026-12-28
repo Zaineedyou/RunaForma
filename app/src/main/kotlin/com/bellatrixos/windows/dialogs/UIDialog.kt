@@ -51,7 +51,7 @@ class UIDialog(context: Context, @JvmField val u: String, @JvmField val v: Strin
         val positive = findViewById<TextView>(R.id.btn_positive)
         B = positive
         if (z.isNotEmpty()) positive.text = z
-        positive.setOnClickListener(a(this, 0))
+        positive.setOnClickListener(DialogButtonClick(this, 0))
         val body = findViewById<TextView>(R.id.bodyTextView)
         if (v == null) {
             body.visibility = android.view.View.GONE
@@ -78,8 +78,8 @@ class UIDialog(context: Context, @JvmField val u: String, @JvmField val v: Strin
         val negative = findViewById<TextView>(R.id.btn_negative)
         negative.text = A
         if (A.isNotEmpty()) negative.visibility = android.view.View.VISIBLE
-        negative.setOnClickListener(a(this, 1))
-        if (E) findViewById<android.view.View>(R.id.dialog_root).setOnClickListener(a(this, 2))
+        negative.setOnClickListener(DialogButtonClick(this, 1))
+        if (E) findViewById<android.view.View>(R.id.dialog_root).setOnClickListener(DialogButtonClick(this, 2))
     }
 
     override fun onDetachedFromWindow() {

@@ -65,7 +65,7 @@ class UIStorage : Fragment() {
                 }
             }
         }
-        u0?.setOnCardClickListener(ViewOnClickListenerC0052a(3, this))
+        u0?.setOnCardClickListener(SharedSettingsClick(3, this))
     }
 
     fun b0(textView: TextView, str: String, str2: String) {

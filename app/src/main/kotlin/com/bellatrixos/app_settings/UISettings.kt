@@ -18,7 +18,7 @@ import android.widget.RadioButton
 import android.widget.RelativeLayout
 import android.widget.ScrollView
 import android.widget.TextView
-import com.bellatrixos.app_browser.utils.h
+import com.bellatrixos.app_browser.utils.SuggestionClick
 import androidx.constraintlayout.widget.ConstraintLayout
 import androidx.core.content.ContextCompat
 import androidx.fragment.app.FragmentTransaction
@@ -540,7 +540,7 @@ class UISettings : UIFragment(), UINavigator.BreadcrumbCallback, BackPressHandle
         val suggestions = SuggestionAdapter(context, SuggestionItems.a(context))
         search.w.dropDownVerticalOffset = context.resources.getDimensionPixelSize(R.dimen.ui_0_4dp)
         search.w.setAdapter(suggestions)
-        search.w.onItemClickListener = h(1, search)
+        search.w.onItemClickListener = SuggestionClick(1, search)
         suggestions.u = SuggestionAdapter.OnResultsStateListener { hasResults -> search.w.isActivated = hasResults }
         search.setOnSearchSuggestionClickListener(NavClickHandler())
     }

@@ -51,7 +51,7 @@ class NavigationAdapter(
         )
         text.text = item.b()
         holder.itemView.alpha = if (item.b) 1.0f else 0.6f
-        holder.itemView.setOnClickListener(d(this, item, holder, 0))
+        holder.itemView.setOnClickListener(NavigationClick(this, item, holder, 0))
         holder.itemView.isSelected = position == y
         holder.v?.visibility = if (item.c) View.VISIBLE else View.GONE
     }

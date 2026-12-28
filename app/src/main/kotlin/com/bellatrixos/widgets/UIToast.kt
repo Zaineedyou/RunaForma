@@ -37,6 +37,6 @@ object UIToast {
         val decor = (context as? Activity)?.window?.decorView ?: return
         if (decor.windowToken != null) popup.showAtLocation(decor, 81, 0, Windows.f4880a)
         c.removeCallbacksAndMessages(null)
-        c.postDelayed(com.bellatrixos.h(3), duration.toLong())
+        c.postDelayed(com.bellatrixos.TaskbarUpdateTask(3), duration.toLong())
     }
 }

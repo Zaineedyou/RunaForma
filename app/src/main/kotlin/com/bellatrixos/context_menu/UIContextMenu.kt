@@ -62,7 +62,7 @@ class UIContextMenu(context: Context) : PopupWindow(context) {
             }
             holder.w.setCompoundDrawablesWithIntrinsicBounds(null, null, chevron, null)
             holder.w.text = item.f4748d ?: ""
-            holder.itemView.setOnClickListener(d(this@UIContextMenu, 0, item))
+            holder.itemView.setOnClickListener(SubMenuClick(this@UIContextMenu, 0, item))
             holder.itemView.isEnabled = item.f4751h
             holder.v.isEnabled = item.f4751h
         }

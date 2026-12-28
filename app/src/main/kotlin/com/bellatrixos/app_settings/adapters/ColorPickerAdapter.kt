@@ -35,7 +35,7 @@ class ColorPickerAdapter(
         if (color == z) {
             holder.u.foreground = ContextCompat.getDrawable(x, R.drawable.ui_settings_color_picker_current)
         }
-        holder.u.setOnClickListener(a(this, 0, color))
+        holder.u.setOnClickListener(SettingsAdapterClick(this, 0, color))
     }
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): ColorViewHolder {

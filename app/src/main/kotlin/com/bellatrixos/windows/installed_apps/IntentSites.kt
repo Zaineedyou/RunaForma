@@ -7,7 +7,7 @@ import android.net.Uri
 import android.widget.Toast
 import androidx.core.content.FileProvider
 import com.bellatrixos.R
-import com.bellatrixos.app_settings.fragments.y
+import com.bellatrixos.app_settings.fragments.UpdatePageTask
 import com.bellatrixos.variables.AppLinks
 import com.bellatrixos.widgets.UIToast
 import java.io.File
@@ -41,7 +41,7 @@ object IntentSites {
 
     /** Buka halaman Release di repo GitHub (dulu: Play Store). */
     @JvmStatic
-    fun c(context: Context, runnable: y?) {
+    fun c(context: Context, runnable: UpdatePageTask?) {
         b(context, AppLinks.RELEASES_URL)
         runnable?.run()
     }

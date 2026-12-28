@@ -112,19 +112,19 @@ class UIImageViewer : UIFragment(), BackPressHandler {
             placeholderView?.findViewById<View>(R.id.btn_update)?.setOnClickListener { browsePhotos() }
             loadDevicePhotos()
         }
-        S0.f4870e = e(this, view)
-        A0.setResizeBtnListener(d(this, 4))
-        A0.setCloseBtnListener(d(this, 5))
-        A0.setMinimizeBtnListener(d(this, 6))
-        A0.setPrintBtnListener(d(this, 7))
-        A0.setShareBtnListener(d(this, 8))
-        A0.setRotateBtnListener(d(this, 9))
-        A0.setMoreBtnListener(d(this, 10))
+        S0.f4870e = ImageViewerFocus(this, view)
+        A0.setResizeBtnListener(ImageButtonClick(this, 4))
+        A0.setCloseBtnListener(ImageButtonClick(this, 5))
+        A0.setMinimizeBtnListener(ImageButtonClick(this, 6))
+        A0.setPrintBtnListener(ImageButtonClick(this, 7))
+        A0.setShareBtnListener(ImageButtonClick(this, 8))
+        A0.setRotateBtnListener(ImageButtonClick(this, 9))
+        A0.setMoreBtnListener(ImageButtonClick(this, 10))
         if (S0.c != 0) {
             WindowSize.d(view, B0, S0)
             WindowSize.f(B0, A0, 1)
         }
-        B0.setOnFocusListener(e(this, view))
+        B0.setOnFocusListener(ImageViewerFocus(this, view))
         super.onViewCreated(view, savedInstanceState)
     }
 
@@ -279,9 +279,9 @@ class UIImageViewer : UIFragment(), BackPressHandler {
             val file = MediaPaths.host(str)
             u0File = file
             if (file.isFile) {
-                AppExecutors.c().post(c(this, file.name, MediaPaths.guest(str) ?: str, 0))
+                AppExecutors.c().post(ImageLoadTask(this, file.name, MediaPaths.guest(str) ?: str, 0))
             } else {
-                AppExecutors.c().post(b(this, 0))
+                AppExecutors.c().post(ImageCenterTask(this, 0))
             }
         }
     }

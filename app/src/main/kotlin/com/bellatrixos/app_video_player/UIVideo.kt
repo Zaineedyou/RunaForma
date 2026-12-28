@@ -38,7 +38,7 @@ class UIVideo : UIFragment(), BackPressHandler {
     lateinit var B0: SeekBar
     @JvmField var C0: Int = 0
     @JvmField var D0: ExoPlayer? = null
-    lateinit var E0: d
+    lateinit var E0: VideoControlTask
     lateinit var F0: PlayerView
     lateinit var G0: ImageView
     lateinit var H0: MainActivityIn
@@ -145,7 +145,7 @@ class UIVideo : UIFragment(), BackPressHandler {
 
     /** Sets up the Media3 player, listeners and all window controls. */
     fun L(view: View, bundle: Bundle?) {
-        E0 = d(this, 1)
+        E0 = VideoControlTask(this, 1)
         val loadControl = DefaultLoadControl.Builder()
             .setBufferDurationsMs(1500, 3000, 500, 1000)
             .build()
@@ -188,7 +188,7 @@ class UIVideo : UIFragment(), BackPressHandler {
                         }
                     }
                     N0?.let { AppExecutors.c().post(it) }
-                    G0.setOnClickListener(c(this@UIVideo, 5))
+                    G0.setOnClickListener(VideoControlClick(this@UIVideo, 5))
                     B0.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
                         override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
                             if (fromUser) D0?.seekTo(progress.toLong())
@@ -199,8 +199,8 @@ class UIVideo : UIFragment(), BackPressHandler {
                         override fun onStopTrackingTouch(seekBar: SeekBar?) {}
                     })
                     AppExecutors.c().postDelayed(E0, 5000L)
-                    F0.setOnClickListener(c(this@UIVideo, 6))
-                    L0.setOnClickListener(c(this@UIVideo, 0))
+                    F0.setOnClickListener(VideoControlClick(this@UIVideo, 6))
+                    L0.setOnClickListener(VideoControlClick(this@UIVideo, 0))
                 }
                 w0 = true
             }
@@ -210,14 +210,14 @@ class UIVideo : UIFragment(), BackPressHandler {
             }
         })
         arguments?.getString("path")?.let { q0(it) }
-        val resizeListener = b(this, view)
+        val resizeListener = VideoWindowFocus(this, view)
         T0.f4870e = resizeListener
         WindowSize.e(view, A0, T0, z0, H0, this)
-        z0.setResizeBtnListener(c(this, 1))
-        z0.setCloseBtnListener(c(this, 2))
-        z0.setMinimizeBtnListener(c(this, 3))
-        M0.setOnClickListener(c(this, 4))
-        A0.setOnFocusListener(b(this, view))
+        z0.setResizeBtnListener(VideoControlClick(this, 1))
+        z0.setCloseBtnListener(VideoControlClick(this, 2))
+        z0.setMinimizeBtnListener(VideoControlClick(this, 3))
+        M0.setOnClickListener(VideoControlClick(this, 4))
+        A0.setOnFocusListener(VideoWindowFocus(this, view))
     }
 
     override fun b(): Boolean {

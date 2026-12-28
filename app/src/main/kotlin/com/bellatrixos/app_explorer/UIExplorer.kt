@@ -669,7 +669,7 @@ class UIExplorer : UIFragment(), BackPressHandler {
         files.setHasFixedSize(true)
         files.setItemViewCacheSize(20)
         files.setOnEmptyLongPressListener(ExplorerEmptyLongPress(this))
-        adapter.E = com.bellatrixos.searchapp.c(1, this)
+        adapter.E = com.bellatrixos.searchapp.SearchResultClick(1, this)
         adapter.F = ExplorerContextMenu(this)
         files.setOnEmptyPressListener(ExplorerEmptyPress(this))
 
@@ -726,10 +726,10 @@ class UIExplorer : UIFragment(), BackPressHandler {
         val addr = Y0
         val search = z0
         if (filesRv != null && addr != null && search != null) {
-            filesRv.setOnTouchListener(com.bellatrixos.app_explorer.navigation.a(addr, search, 0))
+            filesRv.setOnTouchListener(com.bellatrixos.app_explorer.navigation.NavigationTouchListener(addr, search, 0))
         }
         if (homeRv != null && addr != null && search != null) {
-            homeRv.setOnTouchListener(com.bellatrixos.app_explorer.navigation.a(addr, search, 1))
+            homeRv.setOnTouchListener(com.bellatrixos.app_explorer.navigation.NavigationTouchListener(addr, search, 1))
         }
         val editText3 = Y0
         if (editText3 != null) {

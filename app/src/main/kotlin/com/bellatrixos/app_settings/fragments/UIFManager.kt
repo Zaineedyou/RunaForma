@@ -24,8 +24,8 @@ class UIFManager : Fragment() {
         val prefs = SharedPrefs.f4755a ?: return
         s0?.setSwitchChecked(prefs.getBoolean("file_explorer_side_nav_enabled", true))
         t0?.setSwitchChecked(prefs.getBoolean("file_explorer_home_shortcuts_enabled", true))
-        s0?.setOnSwitchCheckedChangeListener(u(0))
-        t0?.setOnSwitchCheckedChangeListener(u(1))
+        s0?.setOnSwitchCheckedChangeListener(SwitchValueSaver(0))
+        t0?.setOnSwitchCheckedChangeListener(SwitchValueSaver(1))
     }
 
     override fun onCreateView(

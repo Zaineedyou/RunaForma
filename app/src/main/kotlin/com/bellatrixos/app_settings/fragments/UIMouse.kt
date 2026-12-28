@@ -101,7 +101,7 @@ class UIMouse : Fragment() {
                     )
                 )
                 v0?.setSelection(if (Global.p != 0) 1 else 0)
-                v0?.setItemSelectListener(C0054c(6, this@UIMouse))
+                v0?.setItemSelectListener(SharedSettingsCallback(6, this@UIMouse))
             }
         })
     }

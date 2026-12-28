@@ -11,7 +11,7 @@ import android.widget.ImageView
 import android.widget.PopupWindow
 import android.widget.TextView
 import com.bellatrixos.R
-import com.bellatrixos.app_browser.utils.i
+import com.bellatrixos.app_browser.utils.InstallerClick
 import java.net.URI
 
 /** Popup konfirmasi pemasangan aplikasi web. */
@@ -63,8 +63,8 @@ class DialogInstaller(context: Context, str: String?, str2: String?, bitmap: Bit
         editName.setText(name)
         if (bitmap != null) icon.setImageBitmap(bitmap)
 
-        install.setOnClickListener(i(this, icon, editName, str2))
-        cancel.setOnClickListener(a(0, this))
+        install.setOnClickListener(InstallerClick(this, icon, editName, str2))
+        cancel.setOnClickListener(BrowserNavClick(0, this))
         f4656a.animationStyle = R.style.AnimationDialogMaterial
     }
 }

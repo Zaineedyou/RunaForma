@@ -54,7 +54,7 @@ object Navigation {
             }
         }
         for (view in viewArr) view.setOnTouchListener(resizeListener)
-        recyclerView.setOnTouchListener(c(0, viewArr))
+        recyclerView.setOnTouchListener(ClickTouchListener(0, viewArr))
     }
 
     @JvmStatic

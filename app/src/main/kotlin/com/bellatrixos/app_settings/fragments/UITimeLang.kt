@@ -37,7 +37,7 @@ class UITimeLang : Fragment() {
         val context = s0 ?: return
         val orientation = context.resources.configuration.orientation
         t0 = parentFragment as? UISettings
-        view.postDelayed(k(5, this), 380L)
+        view.postDelayed(SharedSettingsTask(5, this), 380L)
         v0?.text = Dates.a(Global.u, "EEEE, MMMM d, yyyy")
         if (orientation == 2) {
             w0?.text = Locale.getDefault().displayCountry

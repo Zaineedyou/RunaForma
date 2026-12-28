@@ -62,9 +62,9 @@ class UIDevices : Fragment() {
         }
 
         w0?.setSwitchChecked(Network.a())
-        w0?.setOnSwitchCheckedChangeListener(q(0, this))
+        w0?.setOnSwitchCheckedChangeListener(SettingsCheckListener(0, this))
         x0 = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
-            C0054c(4, this).onActivityResult(result)
+            SharedSettingsCallback(4, this).onActivityResult(result)
         }
     }
 

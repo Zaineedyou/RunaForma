@@ -21,16 +21,16 @@ object Paste {
             operations.f(operations.f4924a.getString(title), item.b)
             val executor = FileOperations.f4923i ?: return
             if (item.c == 3) {
-                executor.execute(c(operations, source, str, item.b))
+                executor.execute(FileResultTask(operations, source, str, item.b))
             } else {
-                executor.execute(c(operations, str, item.b, source))
+                executor.execute(FileResultTask(operations, str, item.b, source))
             }
         } else {
             val title = if (Files.g) R.string.msg_files_title_moving else R.string.msg_files_title_copy
             operations.g = FileOperations.ConflictAction.u
             operations.f(operations.f4924a.getString(title), items[0].b)
-            FileOperations.f4923i?.execute(h(operations, ArrayList(items), str))
+            FileOperations.f4923i?.execute(FileNameTask(operations, ArrayList(items), str))
         }
-        operations.c = b(fileAdapter, 1)
+        operations.c = DeleteSuccessCallback(fileAdapter, 1)
     }
 }

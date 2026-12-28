@@ -98,7 +98,7 @@ class IconEngine(context: Context) {
             }
             if (bitmap != null) f4948a.put(key, bitmap)
             b.remove(key)
-            f4949d.post(a(this, bitmap, 0))
+            f4949d.post(IconApplyTask(this, bitmap, 0))
             // Kirim juga ke semua peminta lain yang menunggu key yang sama.
             waiting.remove(key)?.forEach { cb -> f4949d.post { cb.i(bitmap) } }
         }
@@ -133,7 +133,7 @@ class IconEngine(context: Context) {
             } catch (_: Exception) {
             }
             b.remove(key)
-            f4949d.post(a(this, bitmap, 1))
+            f4949d.post(IconApplyTask(this, bitmap, 1))
         }
 
         fun deliver(bitmap: Bitmap?) = callbackCallback.i(bitmap)

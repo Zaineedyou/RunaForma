@@ -38,10 +38,10 @@ class UIApps : Fragment() {
     }
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
-        z0?.setOnCardClickListener(ViewOnClickListenerC0056e(this, 0))
-        w0?.setOnCardClickListener(ViewOnClickListenerC0056e(this, 1))
-        A0?.setOnCardClickListener(ViewOnClickListenerC0056e(this, 2))
-        B0?.setOnCardClickListener(ViewOnClickListenerC0056e(this, 3))
+        z0?.setOnCardClickListener(AppsPageClick(this, 0))
+        w0?.setOnCardClickListener(AppsPageClick(this, 1))
+        A0?.setOnCardClickListener(AppsPageClick(this, 2))
+        B0?.setOnCardClickListener(AppsPageClick(this, 3))
     }
 
     override fun onCreateView(

@@ -15,7 +15,7 @@ import com.bellatrixos.windows.files.clipboard.Clipboards
 import com.bellatrixos.windows.files.operations.New
 import com.bellatrixos.windows.files.operations.Paste
 import com.bellatrixos.windows.files.operations.Rename
-import com.bellatrixos.windows.files.operations.a as DeleteConfirm
+import com.bellatrixos.windows.files.operations.DeleteConfirmClick as DeleteConfirm
 import com.bellatrixos.windows.installed_apps.IntentSites
 import java.io.File
 

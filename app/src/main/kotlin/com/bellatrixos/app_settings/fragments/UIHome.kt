@@ -26,8 +26,8 @@ class UIHome : Fragment() {
         ) == PackageManager.COMPONENT_ENABLED_STATE_ENABLED
         t0?.isEnabled = enabled
         u0?.setSwitchChecked(enabled)
-        t0?.setOnCardClickListener(ViewOnClickListenerC0052a(2, this))
-        u0?.setOnSwitchCheckedChangeListener(q(2, this))
+        t0?.setOnCardClickListener(SharedSettingsClick(2, this))
+        u0?.setOnSwitchCheckedChangeListener(SettingsCheckListener(2, this))
     }
 
     override fun onCreateView(

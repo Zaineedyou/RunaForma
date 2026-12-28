@@ -29,8 +29,8 @@ object Drives {
         filesRecyclerView.layoutManager = gridAutofillLayoutManager
         filesRecyclerView.adapter = driveAdapter
 
-        filesRecyclerView.setOnEmptyPressListener(c(view))
-        driveAdapter.B = d(list, gVar, context, gVar2, gVar3)
+        filesRecyclerView.setOnEmptyPressListener(DriveEmptyPress(view))
+        driveAdapter.B = DriveItemActions(list, gVar, context, gVar2, gVar3)
         if (Global.p == 1) driveAdapter.C = true
     }
 }

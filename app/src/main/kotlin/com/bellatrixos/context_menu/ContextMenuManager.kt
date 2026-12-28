@@ -21,7 +21,7 @@ object ContextMenuManager {
         /** Runs after a long press has opened the menu, not for a right click: home's icons start their drag here. */
         afterLongClick: ((View) -> Unit)? = null
     ) {
-        if (i2 == 0) view.setOnClickListener(d(supplier, 1, supplier2))
+        if (i2 == 0) view.setOnClickListener(SubMenuClick(supplier, 1, supplier2))
         view.setOnTouchListener { _, event ->
             val detector = ContextMenuGesture.f4742a
             if (detector != null && i2 != 0) {

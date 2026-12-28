@@ -28,7 +28,7 @@ class UITaskbar : Fragment() {
     }
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
-        view.postDelayed(k(4, this), 380L)
+        view.postDelayed(SharedSettingsTask(4, this), 380L)
     }
 
     override fun onCreateView(

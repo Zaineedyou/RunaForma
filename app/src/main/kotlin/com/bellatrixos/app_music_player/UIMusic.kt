@@ -130,7 +130,7 @@ class UIMusic : UIFragment(), BackPressHandler {
             Y0 = savedInstanceState.getBoolean("was_playing", false)
             T0 = savedInstanceState.getBoolean("looping", false)
         }
-        AppExecutors.c().postDelayed(a(this, savedInstanceState, 0), 400L)
+        AppExecutors.c().postDelayed(MusicLibraryTask(this, savedInstanceState, 0), 400L)
 
         z0 = MediaPlayer()
         z0.isLooping = T0
@@ -139,7 +139,7 @@ class UIMusic : UIFragment(), BackPressHandler {
                 if (K0 == null) {
                     mp.reset()
                 } else {
-                    AppExecutors.c().post(d(0, this))
+                    AppExecutors.c().post(MusicDialogTask(0, this))
                     mp.reset()
                 }
                 true
@@ -177,7 +177,7 @@ class UIMusic : UIFragment(), BackPressHandler {
                 }
             }
             I0?.let { AppExecutors.c().post(it) }
-            L0.setOnClickListener(b(this, 3))
+            L0.setOnClickListener(MusicControlClick(this, 3))
             w0.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
                 override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
                     if (fromUser) z0.seekTo(progress)
@@ -201,17 +201,17 @@ class UIMusic : UIFragment(), BackPressHandler {
             t0()
         }
 
-        P0.f4870e = c(this, view)
-        y0.setResizeBtnListener(b(this, 6))
-        y0.setCloseBtnListener(b(this, 0))
-        y0.setMinimizeBtnListener(b(this, 1))
-        M0.setOnClickListener(b(this, 2))
+        P0.f4870e = MusicWindowFocus(this, view)
+        y0.setResizeBtnListener(MusicControlClick(this, 6))
+        y0.setCloseBtnListener(MusicControlClick(this, 0))
+        y0.setMinimizeBtnListener(MusicControlClick(this, 1))
+        M0.setOnClickListener(MusicControlClick(this, 2))
         if (P0.c != 0) {
             WindowSize.d(view, v0, P0)
             WindowSize.f(v0, y0, 1)
         }
-        v0.setOnFocusListener(c(this, view))
-        view.post(a(this, view, 2))
+        v0.setOnFocusListener(MusicWindowFocus(this, view))
+        view.post(MusicLibraryTask(this, view, 2))
         C0.setOnItemSelectedListener(RadioGroup.OnCheckedChangeListener { _, checkedId ->
             when (checkedId) {
                 R.id.nav_home -> {
@@ -221,7 +221,7 @@ class UIMusic : UIFragment(), BackPressHandler {
                     B0.setText(R.string.app_music_title_home)
                     if (!c1 && !a1) {
                         a1 = true
-                        AppExecutors.d().execute(d(1, this))
+                        AppExecutors.d().execute(MusicDialogTask(1, this))
                     }
                 }
 
@@ -237,8 +237,8 @@ class UIMusic : UIFragment(), BackPressHandler {
                 }
             }
         })
-        O0.setOnClickListener(b(this, 4))
-        N0.setOnClickListener(b(this, 5))
+        O0.setOnClickListener(MusicControlClick(this, 4))
+        N0.setOnClickListener(MusicControlClick(this, 5))
     }
 
     override fun onPause() {
@@ -330,9 +330,9 @@ class UIMusic : UIFragment(), BackPressHandler {
                 z0.prepareAsync()
             }
         } catch (_: Exception) {
-            AppExecutors.c().post(d(2, this))
+            AppExecutors.c().post(MusicDialogTask(2, this))
         }
-        AppExecutors.d().execute(a(this, str, 1))
+        AppExecutors.d().execute(MusicLibraryTask(this, str, 1))
     }
 
     /** Putar lagu pada indeks [X0]. */

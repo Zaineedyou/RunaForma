@@ -94,7 +94,7 @@ class InstalledAppsAdapter(
         holder.w.text = app.b()
         holder.x.text = app.c()
         app.c()?.let { pkg -> IconEngine.b(x).c(pkg, IconEngine.Callback { bitmap -> holder.u.setImageBitmap(bitmap) }) }
-        holder.v.setOnClickListener(a(this, 1, holder))
+        holder.v.setOnClickListener(SettingsAdapterClick(this, 1, holder))
     }
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): RecyclerView.ViewHolder {
