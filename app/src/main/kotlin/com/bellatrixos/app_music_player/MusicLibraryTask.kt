@@ -21,106 +21,116 @@ class MusicLibraryTask(
 
     override fun run() {
         when (u) {
-            0 -> {
-                val music = v
-                music.D0.layoutManager = LinearLayoutManager(music.u0)
-                val adapter = AudioAdapter(music.R0, MusicListListener(music))
-                music.Q0 = adapter
-                music.D0.adapter = adapter
-                val bundle: Bundle? = music.A
-                if (bundle == null || bundle.getString("path") == null) {
-                    music.C0.setNavigationItem(R.id.nav_home)
+            0 -> showMusicHome()
+            1 -> readAudioMetadata()
+            2 -> bindNavigationBar()
+            3 -> fillAudioList()
+            else -> showAlbumArt()
+        }
+    }
+
+    private fun showMusicHome() {
+        val music = v
+        music.D0.layoutManager = LinearLayoutManager(music.u0)
+        val adapter = AudioAdapter(music.R0, MusicListListener(music))
+        music.Q0 = adapter
+        music.D0.adapter = adapter
+        val bundle: Bundle? = music.A
+        if (bundle == null || bundle.getString("path") == null) {
+            music.C0.setNavigationItem(R.id.nav_home)
+        } else {
+            val path = bundle.getString("path")
+            music.Y0 = true
+            music.q0(path)
+            music.C0.setNavigationItem(R.id.nav_music)
+            music.B0.setText(R.string.app_music_title)
+        }
+        music.D0.addOnScrollListener(object : RecyclerView.OnScrollListener() {
+            override fun onScrolled(recyclerView: RecyclerView, dx: Int, dy: Int) {
+                val layout = recyclerView.layoutManager as? LinearLayoutManager ?: return
+                if (!music.b1 && layout.findLastVisibleItemPosition() >= music.R0.size - 3 &&
+                    music.V0 < music.S0.size
+                ) {
+                    music.b1 = true
+                    AppExecutors.c().post(MusicDialogTask(3, this))
+                }
+            }
+        })
+        @Suppress("UNCHECKED_CAST")
+        music.F0.a(w as? Bundle)
+        return
+    }
+
+    private fun readAudioMetadata() {
+        val path = w as? String ?: return
+        val music = v
+        val retriever = MediaMetadataRetriever()
+        try {
+            val uri = MediaPaths.uri(path)
+            if (uri != null) retriever.setDataSource(music.u0, uri) else retriever.setDataSource(MediaPaths.host(path).absolutePath)
+            AppExecutors.c().post(MusicLibraryTask(music, retriever.embeddedPicture, 4))
+        } catch (_: Exception) {
+        } finally {
+            try {
+                retriever.release()
+            } catch (_: Exception) {
+            }
+        }
+    }
+
+    private fun bindNavigationBar() {
+        val music = v
+        if (!music.q()) return
+        val width = ((w as? View)?.width ?: 0) /
+            music.u0.resources.displayMetrics.density
+        val bar: UINavigationBar = music.C0
+        if (width.toInt() < 600) {
+            if (bar.w) bar.c(true)
+        } else if (bar.x) {
+            bar.d()
+        }
+        bar.setOnExpandStateChangedListener(MusicListListener(music))
+    }
+
+    private fun fillAudioList() {
+        val music = v
+        if (music.q() && music.c0 != null && music.Q0 != null) {
+            @Suppress("UNCHECKED_CAST")
+            val items = w as? List<Any?> ?: emptyList()
+            val all = music.S0
+            all.clear()
+            all.addAll(items)
+            music.V0 = 0
+            val visible = music.R0
+            visible.clear()
+            visible.addAll(music.p0())
+            music.Q0.notifyDataSetChanged()
+            val empty = visible.isEmpty()
+            music.D0.visibility = if (empty) 8 else 0
+            if (empty) {
+                val placeholder = music.e1
+                if (placeholder == null) {
+                    music.e1 = music.d1.inflate()
                 } else {
-                    val path = bundle.getString("path")
-                    music.Y0 = true
-                    music.q0(path)
-                    music.C0.setNavigationItem(R.id.nav_music)
-                    music.B0.setText(R.string.app_music_title)
+                    placeholder.visibility = 0
                 }
-                music.D0.addOnScrollListener(object : RecyclerView.OnScrollListener() {
-                    override fun onScrolled(recyclerView: RecyclerView, dx: Int, dy: Int) {
-                        val layout = recyclerView.layoutManager as? LinearLayoutManager ?: return
-                        if (!music.b1 && layout.findLastVisibleItemPosition() >= music.R0.size - 3 &&
-                            music.V0 < music.S0.size
-                        ) {
-                            music.b1 = true
-                            AppExecutors.c().post(MusicDialogTask(3, this))
-                        }
-                    }
-                })
-                @Suppress("UNCHECKED_CAST")
-                music.F0.a(w as? Bundle)
-                return
+            } else {
+                music.e1?.visibility = 8
             }
-            1 -> {
-                val path = w as? String ?: return
-                val music = v
-                val retriever = MediaMetadataRetriever()
-                try {
-                    val uri = MediaPaths.uri(path)
-                    if (uri != null) retriever.setDataSource(music.u0, uri) else retriever.setDataSource(MediaPaths.host(path).absolutePath)
-                    AppExecutors.c().post(MusicLibraryTask(music, retriever.embeddedPicture, 4))
-                } catch (_: Exception) {
-                } finally {
-                    try {
-                        retriever.release()
-                    } catch (_: Exception) {
-                    }
-                }
-            }
-            2 -> {
-                val music = v
-                if (!music.q()) return
-                val width = ((w as? View)?.width ?: 0) /
-                    music.u0.resources.displayMetrics.density
-                val bar: UINavigationBar = music.C0
-                if (width.toInt() < 600) {
-                    if (bar.w) bar.c(true)
-                } else if (bar.x) {
-                    bar.d()
-                }
-                bar.setOnExpandStateChangedListener(MusicListListener(music))
-            }
-            3 -> {
-                val music = v
-                if (music.q() && music.c0 != null && music.Q0 != null) {
-                    @Suppress("UNCHECKED_CAST")
-                    val items = w as? List<Any?> ?: emptyList()
-                    val all = music.S0
-                    all.clear()
-                    all.addAll(items)
-                    music.V0 = 0
-                    val visible = music.R0
-                    visible.clear()
-                    visible.addAll(music.p0())
-                    music.Q0.notifyDataSetChanged()
-                    val empty = visible.isEmpty()
-                    music.D0.visibility = if (empty) 8 else 0
-                    if (empty) {
-                        val placeholder = music.e1
-                        if (placeholder == null) {
-                            music.e1 = music.d1.inflate()
-                        } else {
-                            placeholder.visibility = 0
-                        }
-                    } else {
-                        music.e1?.visibility = 8
-                    }
-                    music.c1 = true
-                }
-                music.a1 = false
-            }
-            else -> {
-                val music = v
-                if (!music.q()) return
-                val cover: ImageView = music.x0 ?: return
-                val bytes = w as? ByteArray
-                if (bytes != null) {
-                    cover.setImageBitmap(BitmapFactory.decodeByteArray(bytes, 0, bytes.size))
-                } else {
-                    cover.setImageResource(R.drawable.ui_music_ic_88_regular)
-                }
-            }
+            music.c1 = true
+        }
+        music.a1 = false
+    }
+
+    private fun showAlbumArt() {
+        val music = v
+        if (!music.q()) return
+        val cover: ImageView = music.x0 ?: return
+        val bytes = w as? ByteArray
+        if (bytes != null) {
+            cover.setImageBitmap(BitmapFactory.decodeByteArray(bytes, 0, bytes.size))
+        } else {
+            cover.setImageResource(R.drawable.ui_music_ic_88_regular)
         }
     }
 }

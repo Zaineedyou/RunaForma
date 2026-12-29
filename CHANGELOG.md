@@ -9,6 +9,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Bel
 
 ## [Unreleased]
 
+### Changed
+- Internal cleanup with no intended behavior change: long `when` branches and method bodies in the explorer toolbar, start menu tasks, image viewer, music player, video player and file operations were extracted into private functions to shorten oversized methods.
+
 ## [3.4.37] - 2026-12-29
 
 ### Changed

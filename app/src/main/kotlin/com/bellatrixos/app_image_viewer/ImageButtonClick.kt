@@ -56,27 +56,29 @@ class ImageButtonClick(
                 viewer.H0.animate().rotation(rotation).setDuration(180L).start()
                 viewer.H0.post { viewer.H0.invalidate() }
             }
-            else -> {
-                val viewer = v
-                val menu = viewer.D0.l0() as? UIContextMenu ?: return
-                menu.f4745d.clear()
-                val copy = UIMenuItem(
-                    0, 7, R.drawable.ui_webapp_ic_copy,
-                    viewer.v0.getString(R.string.context_menu_copy)
-                )
-                copy.f4748d = "CTRL + C"
-                menu.f4745d.add(copy)
-                val setAs = UIMenuItem(
-                    0, 23, R.drawable.ic_fluent_image_arrow_right_24_regular,
-                    viewer.v0.getString(R.string.context_menu_set_as)
-                )
-                setAs.g = true
-                menu.f4745d.add(setAs)
-                menu.c = ImageMenuClick(viewer, menu, 0)
-                menu.a(R.style.AnimationDialogFadeDown)
-                val offset = viewer.v0.resources.getDimension(R.dimen.ui_6dp).toInt()
-                menu.g(viewer.A0.getMoreBtnView(), offset)
-            }
+            else -> showImageContextMenu()
         }
+    }
+
+    private fun showImageContextMenu() {
+        val viewer = v
+        val menu = viewer.D0.l0() as? UIContextMenu ?: return
+        menu.f4745d.clear()
+        val copy = UIMenuItem(
+            0, 7, R.drawable.ui_webapp_ic_copy,
+            viewer.v0.getString(R.string.context_menu_copy)
+        )
+        copy.f4748d = "CTRL + C"
+        menu.f4745d.add(copy)
+        val setAs = UIMenuItem(
+            0, 23, R.drawable.ic_fluent_image_arrow_right_24_regular,
+            viewer.v0.getString(R.string.context_menu_set_as)
+        )
+        setAs.g = true
+        menu.f4745d.add(setAs)
+        menu.c = ImageMenuClick(viewer, menu, 0)
+        menu.a(R.style.AnimationDialogFadeDown)
+        val offset = viewer.v0.resources.getDimension(R.dimen.ui_6dp).toInt()
+        menu.g(viewer.A0.getMoreBtnView(), offset)
     }
 }
