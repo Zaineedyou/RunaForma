@@ -50,6 +50,12 @@ import com.bellatrixos.ui.PanelPadding
 import com.bellatrixos.ui.TextSize
 import com.bellatrixos.ui.frame
 import com.bellatrixos.ui.tile
+import com.bellatrixos.widgets.runtime.canGoUp
+import com.bellatrixos.widgets.runtime.goUp
+import com.bellatrixos.widgets.runtime.setScreenInset
+import com.bellatrixos.widgets.runtime.setScreenSides
+import com.bellatrixos.widgets.runtime.setScreenTop
+import com.bellatrixos.widgets.runtime.showsStatusBar
 
 @Suppress("UNUSED_PARAMETER")
 @Composable

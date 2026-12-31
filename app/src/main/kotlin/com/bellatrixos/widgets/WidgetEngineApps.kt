@@ -58,6 +58,8 @@ import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
 import com.bellatrixos.widgets.WidgetEngine.Companion.AGENT_PREFIX
 
+internal fun WidgetEngine.agentWidgetFile(agent: Agent) = "$AGENT_PREFIX${agent.bin}.owl"
+
 /** [agent]'s terminal tile is on the home screen. */
 fun WidgetEngine.hasAgentWidget(agent: Agent) = specs.any { it.file.name == agentWidgetFile(agent) }
 

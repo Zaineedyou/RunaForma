@@ -27,6 +27,9 @@ import com.bellatrixos.windows.WindowSize
 import com.bellatrixos.windows.Windows
 import com.bellatrixos.windows.installed_apps.models.InstalledApp
 import kotlinx.coroutines.flow.collect
+import com.bellatrixos.widgets.appInstance
+import com.bellatrixos.widgets.appStarted
+import com.bellatrixos.widgets.appStopped
 
 /**
  * An owl app (`app "name" { }`) inside a normal RunaForma floating window.

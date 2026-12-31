@@ -57,6 +57,10 @@ import com.bellatrixos.widgets.runtime.PicturePainter
 import com.bellatrixos.widgets.runtime.WidgetImage
 import com.bellatrixos.widgets.runtime.WidgetInstance
 import kotlin.math.min
+import com.bellatrixos.widgets.runtime.browser
+import com.bellatrixos.widgets.runtime.image
+import com.bellatrixos.widgets.runtime.imageShown
+import com.bellatrixos.widgets.runtime.terminal
 
 private val SIZING = setOf("width", "height", "size", "fill", "weight")
 

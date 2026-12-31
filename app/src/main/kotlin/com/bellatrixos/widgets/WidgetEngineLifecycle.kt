@@ -56,6 +56,10 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
+import com.bellatrixos.widgets.WidgetEngine.Companion.STOCK_DRAWER
+import com.bellatrixos.widgets.WidgetEngine.Companion.STOCK_KEYBAR
+
+internal fun WidgetEngine.widgetFiles() = dir.listFiles { f -> (!f.name.startsWith(".") || f.name == STOCK_DRAWER || f.name == STOCK_KEYBAR) && f.extension == "owl" }.orEmpty().sortedBy { it.name }
 
 fun WidgetEngine.start() {
     scope.launch {

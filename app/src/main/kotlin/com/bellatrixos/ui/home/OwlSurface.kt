@@ -14,6 +14,7 @@ import com.bellatrixos.ui.Mono
 import com.bellatrixos.ui.Palette
 import com.bellatrixos.ui.TextSize
 import com.bellatrixos.widgets.render.WidgetScreen
+import com.bellatrixos.widgets.barInstance
 
 /**
  * One declarative OWL surface drawn over a RunaForma surface that is still there.

@@ -16,6 +16,11 @@ import com.bellatrixos.ui.Palette
 import com.bellatrixos.ui.holdsKeys
 import com.bellatrixos.ui.showStatusBar
 import com.bellatrixos.widgets.render.LocalInputFocus
+import com.bellatrixos.widgets.appInstance
+import com.bellatrixos.widgets.appStarted
+import com.bellatrixos.widgets.appStopped
+import com.bellatrixos.widgets.runtime.goUp
+import com.bellatrixos.widgets.runtime.showsStatusBar
 
 /**
  * An owl app (`app "name" { }`) as its own task and Recents card, named after it and with its icon,

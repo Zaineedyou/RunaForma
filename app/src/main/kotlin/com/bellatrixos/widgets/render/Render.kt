@@ -31,6 +31,10 @@ import com.bellatrixos.widgets.lang.MAX_FPS
 import com.bellatrixos.widgets.runtime.WidgetInstance
 import kotlinx.coroutines.flow.first
 import kotlin.math.max
+import com.bellatrixos.widgets.runtime.frame
+import com.bellatrixos.widgets.runtime.frameRate
+import com.bellatrixos.widgets.runtime.setScreen
+import com.bellatrixos.widgets.runtime.setTile
 
 /** Whether the home screen is hidden (drawer, full-screen panel); animated widgets stop ticking while it is. */
 val LocalHomeCovered = staticCompositionLocalOf<() -> Boolean> { { false } }

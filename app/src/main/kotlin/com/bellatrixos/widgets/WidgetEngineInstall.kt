@@ -62,6 +62,8 @@ import com.bellatrixos.widgets.WidgetEngine.Companion.KEYBAR
 import com.bellatrixos.widgets.WidgetEngine.Companion.STOCK_KEYBAR
 import com.bellatrixos.widgets.WidgetEngine.Companion.HOME_BAR
 import com.bellatrixos.widgets.WidgetEngine.Companion.TASKBAR_BAR
+import com.bellatrixos.widgets.WidgetEngine.Install
+import com.bellatrixos.widgets.runtime.stop
 
 /** Agents look for AGENTS.md / CLAUDE.md in the guest home; these point them at the widget docs. */
 fun WidgetEngine.guestManaged(): List<Managed> = guestManaged(context, proot)
@@ -105,6 +107,17 @@ fun WidgetEngine.installDependencies(spec: WidgetSpec) {
         // Other widgets may have been waiting on the same packages.
         checkDependencies(specs.toList())
     }
+}
+
+/** A widget file that's gone takes its place, page and saved values along, so a new file of that name starts fresh. */
+internal fun WidgetEngine.forget(fileName: String) {
+    layout.remove(fileName)
+    File(stateDir, "$fileName.json").delete()
+    File(stateDir, "$fileName.secret").delete()
+    hashes.remove(fileName)
+    File(checkDir, "$fileName.txt").delete()
+    File(previewDir, "$fileName.png").delete()
+    File(previewDir, "$fileName.screen.png").delete()
 }
 
 /**

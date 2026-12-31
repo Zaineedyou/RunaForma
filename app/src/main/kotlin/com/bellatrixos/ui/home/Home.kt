@@ -109,6 +109,15 @@ import com.bellatrixos.ui.extraKeysWanted
 import com.bellatrixos.ui.frame
 import com.bellatrixos.ui.passesKeys
 import com.bellatrixos.ui.keyActivated
+import com.bellatrixos.widgets.installDependencies
+import com.bellatrixos.widgets.itemsOn
+import com.bellatrixos.widgets.moveToFreePage
+import com.bellatrixos.widgets.moveToPage
+import com.bellatrixos.widgets.placedOnPhone
+import com.bellatrixos.widgets.removeWidget
+import com.bellatrixos.widgets.show
+import com.bellatrixos.widgets.waitsForLinux
+import com.bellatrixos.widgets.runtime.loaded
 
 /** Home pages of JSON widgets on a snap grid, bordered and gapped like RunaForma windows. */
 @Composable

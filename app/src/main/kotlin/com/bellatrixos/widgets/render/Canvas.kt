@@ -73,6 +73,9 @@ import com.bellatrixos.widgets.runtime.drawPicture
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.asAndroidBitmap
 import java.util.IdentityHashMap
+import com.bellatrixos.widgets.runtime.image
+import com.bellatrixos.widgets.runtime.recordDraw
+import com.bellatrixos.widgets.runtime.sprite
 
 /** Drawing calls per frame; beyond this a Canvas stops and reports. */
 private const val MAX_OPS = 2000

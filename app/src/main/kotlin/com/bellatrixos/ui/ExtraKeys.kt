@@ -45,6 +45,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import com.bellatrixos.widgets.keybarInstance
 
 /** One row's height, keycap and the gap around it; the stock extra keys are two rows, like Termux's default. */
 internal val KeyRowHeight = 40.dp

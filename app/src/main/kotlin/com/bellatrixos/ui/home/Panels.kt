@@ -27,6 +27,7 @@ import com.bellatrixos.widgets.render.WidgetScreen
 import com.bellatrixos.ui.Palette
 import com.bellatrixos.ui.pane
 import com.bellatrixos.ui.holdsKeys
+import com.bellatrixos.widgets.panelInstance
 
 /*
  * Panels (`panel "…" { }` files) are views a swipe on home opens, picked in gesture settings. The launcher keeps

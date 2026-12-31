@@ -25,6 +25,13 @@ import com.bellatrixos.theme.Style
 import com.bellatrixos.theme.StyleStore
 import com.bellatrixos.ui.LauncherStyle
 import com.bellatrixos.widgets.WidgetEngine
+import com.bellatrixos.widgets.drawerPanel
+import com.bellatrixos.widgets.panelInstance
+import com.bellatrixos.widgets.panels
+import com.bellatrixos.widgets.WidgetEngine.Companion.DRAWER
+import com.bellatrixos.widgets.WidgetEngine.Companion.STOCK_DRAWER
+import com.bellatrixos.widgets.WidgetEngine.Companion.KEYBAR
+import com.bellatrixos.widgets.WidgetEngine.Companion.STOCK_KEYBAR
 
 /**
  * What swiping up and swiping down on home open, kept in style.toml so agents can set them too: the file name of a

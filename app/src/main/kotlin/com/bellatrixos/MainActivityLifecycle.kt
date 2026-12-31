@@ -158,6 +158,7 @@ import java.util.Objects
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import com.bellatrixos.widgets.homeStarted
 
 internal fun MainActivity.setUpDesktop(bundle: Bundle?) {
     var i2 = 29

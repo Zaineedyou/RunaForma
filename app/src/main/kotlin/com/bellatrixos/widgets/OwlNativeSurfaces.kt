@@ -34,6 +34,8 @@ import com.bellatrixos.widgets.render.LocalInputFocus
 import kotlin.math.abs
 import kotlin.math.floor
 import kotlin.math.max
+import com.bellatrixos.widgets.WidgetEngine.Companion.HOME_BAR
+import com.bellatrixos.widgets.WidgetEngine.Companion.TASKBAR_BAR
 
 /**
  * Attaches the declarative OWL surfaces to the RunaForma views MainActivity actually uses.

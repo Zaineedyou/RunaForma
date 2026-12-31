@@ -16,6 +16,7 @@ import com.bellatrixos.widgets.lang.WNode
 import com.bellatrixos.widgets.lang.WidgetError
 import com.bellatrixos.widgets.lang.num
 import com.bellatrixos.widgets.lang.text
+import com.bellatrixos.widgets.runtime.image
 
 /**
  * A scene: its models, gathered from its body, turned into triangles sorted far to near and drawn with

@@ -61,6 +61,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
+import com.bellatrixos.widgets.runtime.loaded
+import com.bellatrixos.widgets.runtime.setState
 
 /**
  * Renders [name]'s tile to .preview/<file>.png once its sources have

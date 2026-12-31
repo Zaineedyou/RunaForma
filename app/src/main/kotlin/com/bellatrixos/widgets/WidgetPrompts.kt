@@ -5,6 +5,8 @@ import com.bellatrixos.linux.Distro
 import com.bellatrixos.linux.agentInvocation
 import com.bellatrixos.theme.StyleStore
 import com.bellatrixos.widgets.lang.OwlKind
+import com.bellatrixos.widgets.WidgetEngine.Companion.GUEST_DIR
+import com.bellatrixos.widgets.WidgetEngine.Companion.KEYBAR
 
 /** What agents are told about dependencies when they write or change a widget. */
 private val DEPENDENCIES: String

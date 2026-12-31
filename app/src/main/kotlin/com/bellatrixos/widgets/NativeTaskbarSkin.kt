@@ -19,6 +19,7 @@ import com.bellatrixos.widgets.lang.WNode
 import com.bellatrixos.widgets.lang.num
 import com.bellatrixos.widgets.runtime.WidgetInstance
 import kotlin.math.roundToInt
+import com.bellatrixos.widgets.WidgetEngine.Companion.TASKBAR_BAR
 
 /**
  * Applies `taskbar.owl` to the native taskbar views themselves.

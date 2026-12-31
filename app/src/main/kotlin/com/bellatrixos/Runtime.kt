@@ -101,6 +101,11 @@ import com.bellatrixos.linux.LinuxAppCatalog
 import com.bellatrixos.storage.LauncherData
 import com.bellatrixos.storage.PhoneFolders
 import com.bellatrixos.taskbar.TaskBarStore
+import com.bellatrixos.widgets.guestManaged
+import com.bellatrixos.widgets.isApp
+import com.bellatrixos.widgets.managed
+import com.bellatrixos.widgets.runtime.loaded
+import com.bellatrixos.widgets.start
 
 /**
  * Process-wide state: the launcher (themes, widgets, Android apps) and the

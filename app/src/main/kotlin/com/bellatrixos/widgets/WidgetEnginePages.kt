@@ -88,6 +88,12 @@ fun WidgetEngine.moveToPage(
     page: Int,
     screen: Screen = layout.screen,
 ) {
+    val target = page.coerceAtLeast(1)
+    when (item) {
+        is WidgetItem -> if (screen == layout.screen) placeOnPage(item.key, target) else layout.setPage(item.key, target, screen)
+        is Shortcut, is Folder -> shortcuts.move(item.key, target, screen)
+    }
+}
 
 /** Removing a page moves its items to the one before it, if any. */
 fun WidgetEngine.removePage(page: Int) {
@@ -131,6 +137,27 @@ fun WidgetEngine.show(screen: Screen) {
     }
     layout.show(screen)
     repage()
+}
+
+internal fun WidgetEngine.seedUnfoldedScreen() {
+    val main = itemsByPageOn(Screen.MAIN).values.flatten()
+    val minWidth = main.associate { it.key to it.minSize.first }
+    val seed =
+        seedUnfolded(
+            main.map { Triple(it.key, it.page, layout.cell(it.key, Screen.MAIN)) },
+            layout.columnsOf(Screen.MAIN),
+            layout.columnsOf(Screen.UNFOLDED),
+        ) { minWidth[it] ?: 1 }
+    layout.seed(Screen.UNFOLDED, seed)
+}
+
+/** Every widget onto the page the layout has for it on the screen shown, else its file's. */
+internal fun WidgetEngine.repage() {
+    for (i in specs.indices) {
+        val spec = specs[i]
+        val page = layout.pageOn(spec.file.name, spec.page)
+        if (spec.page != page) specs[i] = spec.onPage(page)
+    }
 }
 
 /** Saves the page a file or a drag chose for [fileName]. */

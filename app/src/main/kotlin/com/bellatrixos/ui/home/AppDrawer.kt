@@ -76,6 +76,7 @@ import com.bellatrixos.ui.holdsKeys
 import com.bellatrixos.ui.leavesUpDown
 import com.bellatrixos.ui.menuLongPresses
 import com.bellatrixos.ui.tile
+import com.bellatrixos.widgets.apps
 
 /** One app the drawer lists: an owl app, a Linux or Android app, or a shortcut. */
 internal sealed interface AppHit {

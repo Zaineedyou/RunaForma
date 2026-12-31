@@ -86,6 +86,10 @@ import com.bellatrixos.ui.holdsKeys
 import com.bellatrixos.ui.keysRoot
 import com.bellatrixos.ui.settings.SetupScreen
 import com.bellatrixos.ui.wallpaperCrop
+import com.bellatrixos.widgets.drawerPanel
+import com.bellatrixos.widgets.removeWidget
+import com.bellatrixos.widgets.screenInstance
+import com.bellatrixos.widgets.WidgetEngine.Companion.HOME_BAR
 
 @Composable
 fun LauncherRoot(

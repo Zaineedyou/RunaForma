@@ -234,23 +234,6 @@ class WidgetEngine(
     /** The page on screen; widgets on it and its neighbours stay live, the rest pause. */
     var activePage by mutableIntStateOf(1)
 
-
-
-
-
-
-
-
-        val target = page.coerceAtLeast(1)
-        when (item) {
-            is WidgetItem -> if (screen == layout.screen) placeOnPage(item.key, target) else layout.setPage(item.key, target, screen)
-            is Shortcut, is Folder -> shortcuts.move(item.key, target, screen)
-        }
-    }
-
-
-
-
     /** Adds an agent's terminal tile to [page]. */
     suspend fun addAgentWidget(
         agent: Agent,

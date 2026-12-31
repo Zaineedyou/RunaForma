@@ -28,6 +28,7 @@ import com.bellatrixos.widgets.lang.num
 import com.bellatrixos.widgets.lang.text
 import com.bellatrixos.widgets.lang.textOrNull
 import com.bellatrixos.widgets.runtime.WidgetInstance
+import com.bellatrixos.widgets.runtime.font
 
 /** A Text's `spans`: each piece text, or a map of its text and how it differs from the rest (owl 10). Canvas text takes them too. */
 internal fun spans(

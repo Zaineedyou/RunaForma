@@ -101,6 +101,8 @@ import com.bellatrixos.linux.LinuxAppCatalog
 import com.bellatrixos.storage.LauncherData
 import com.bellatrixos.storage.PhoneFolders
 import com.bellatrixos.taskbar.TaskBarStore
+import com.bellatrixos.Runtime.Companion.TAG
+import com.bellatrixos.widgets.linuxChanged
 
 /** Linux lifecycle: install, switch, retry, cancel, remove and GPU for [Runtime]. */
 fun Runtime.installLinux(agents: List<Agent>) {
@@ -170,3 +172,135 @@ fun Runtime.setGpu(on: Boolean) {
     if (!linux) return
     if (on) scope.launch { gpu.turnOn() } else gpu.turnOff()
 }
+
+/** Runs [work] with the foreground service up, so it goes on outside the app; then starts Linux if it's installed. */
+internal fun Runtime.runLinux(work: suspend () -> Unit) {
+    if (linuxJob?.isActive == true) return
+    linuxJob =
+        scope.launch {
+            setService(true)
+            withContext(Dispatchers.IO) {
+                if (!prepared) {
+                    proot.prepare()
+                    prepared = true
+                }
+            }
+            work()
+            if (bootstrap.isInstalled) onLinuxReady() else setService(false)
+            onStateChanged()
+        }
+}
+
+/** The foreground service keeps the process, and with it Linux, alive; only while Linux is installed or installing. */
+internal fun Runtime.setService(on: Boolean) {
+    // Android 12+ refuses a foreground service started from the background; the work then goes on without it.
+    runCatching { LinuxService.set(context, on) }.onFailure { Log.w(TAG, "cannot start the service", it) }
+}
+
+internal fun Runtime.syncGuest() {
+    if (!linux) return
+    // Theme and agent changes often land together; let the last one write the whole set.
+    guestSync?.cancel()
+    guestSync =
+        scope.launch {
+            // A cancelled sync may be stuck in blocking file I/O; still never overlap writes.
+            guestSyncMutex.withLock {
+                withContext(Dispatchers.IO) { provisioner.sync() }
+                refreshApps()
+                onAppsChanged?.invoke()
+            }
+        }
+}
+
+internal suspend fun Runtime.onLinuxReady() {
+    if (linux) return
+    if (!servicesStarted) {
+        servicesStarted = true
+        updateOutput()
+        val clipboard = AndroidClipboard(context, guestImages, server::clipboardChanged)
+        synchronized(server) { server.selection.system = clipboard }
+        context.registerComponentCallbacks(
+            object : ComponentCallbacks {
+                override fun onConfigurationChanged(newConfig: Configuration) = updateOutput()
+
+                @Deprecated("Deprecated in Java")
+                override fun onLowMemory() = Unit
+            },
+        )
+        withContext(Dispatchers.IO) {
+            server.start()
+            proot.procShim.start()
+            openBridge.start()
+            phoneBridge.start()
+            dns.start()
+        }
+    } else {
+        // Linux installed again: its new home has no foot-font.ini yet.
+        terminalFont.write()
+    }
+    linux = true
+    // A font picked from Linux that wasn't remembered at start (or was installed since) loads now.
+    scope.launch { launcherFont.apply() }
+    // The recent apps strip on home lists Linux apps before the app list is ever opened.
+    scope.launch { refreshApps() }
+    // Themes picked without Linux are written into the guest now.
+    themes.renderGuest()
+    withContext(Dispatchers.IO) {
+        provisioner.sync()
+        audio.start()
+        synchronized(server) { server.input.setKeymap(proot.keymap.path) }
+        agents.load()
+    }
+    widgets.linuxChanged(true)
+    refreshApps()
+    withContext(Dispatchers.IO) { updates.load() }
+    scope.launch {
+        // Update steps that need the network; the home screen doesn't wait for them.
+        bootstrap.runBacklog()
+        updates.check()
+    }
+    // Apps render in software until the GPU passed its check on this system build.
+    scope.launch { gpu.recheck() }
+}
+
+/**
+ * Tells Wayland clients the screen's size and scale; they get it again on
+ * rotation, a density change or a new Android font size, which also sizes
+ * the terminal font.
+ */
+internal fun Runtime.updateOutput() {
+    val metrics = context.resources.displayMetrics
+    val mmPerPx = 25.4f / metrics.xdpi
+    val scale = outputScale()
+    server.updateOutput(
+        OutputInfo(
+            metrics.widthPixels,
+            metrics.heightPixels,
+            scale,
+            (metrics.widthPixels * mmPerPx).toInt(),
+            (metrics.heightPixels * mmPerPx).toInt(),
+        ),
+    )
+    terminalFont.update(metrics.density, context.resources.configuration.fontScale, scale, metrics.widthPixels)
+}
+
+/** wl_output scales are integers, so the density rounds down (2.625 -> 2); [TerminalFont] makes up the rest. */
+internal fun Runtime.outputScale() =
+    context.resources.displayMetrics.density
+        .toInt()
+        .coerceIn(1, 4)
+
+internal fun Runtime.drawOwlIcon(
+    program: Program,
+    accent: Int,
+): Pair<ImageBitmap, ImageBitmap>? {
+    val size = (52 * context.resources.displayMetrics.density).toInt()
+    val image = program.iconImage
+    val bmp = if (image != null) decodeImageIcon(image, size) else decodeSvgIcon(program.icon!!, size, accent)
+    return bmp?.let { it.asImageBitmap() to bitmapMask(it).asImageBitmap() }
+}
+
+/** A pinned Android app's or shortcut's key in [androidApps]; null for a Linux app. */
+internal fun Runtime.androidKeyOf(shortcut: Shortcut) =
+    shortcut.component?.let { androidApps.pinned(it, shortcut.profile)?.key ?: androidAppKey(it, shortcut.profile) }
+        ?: shortcut.androidShortcut?.let { androidShortcutKey(it, shortcut.profile) }
