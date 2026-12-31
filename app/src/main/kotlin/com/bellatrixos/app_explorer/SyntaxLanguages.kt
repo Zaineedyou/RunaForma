@@ -21,7 +21,7 @@ class LanguageSpec(
     val hashColors: Boolean = false,
 )
 
-private fun words(text: String) = text.trim().split(Regex("\\s+")).toSet()
+internal fun words(text: String) = text.trim().split(Regex("\\s+")).toSet()
 
 private val SLASH = listOf("//")
 private val SLASH_BLOCK = "/*" to "*/"
