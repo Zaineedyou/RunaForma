@@ -251,58 +251,6 @@ class MainActivity : AppCompatActivity(), MainActivityIn, OnVolumeChangeListener
         val u1: IntentFilter = IntentFilter("android.intent.action.BATTERY_CHANGED")
     }
 
-    /* Inner class MainActivity$1 (nama kelas tidak valid). */
-    inner class AnonymousClass1(@JvmField val u: Bundle?) : ViewTreeObserver.OnGlobalLayoutListener {
-        override fun onGlobalLayout() {
-            val mainActivity = this@MainActivity
-            mainActivity.f0?.viewTreeObserver?.removeOnGlobalLayoutListener(this)
-            Themes.a(mainActivity.W ?: mainActivity, mainActivity.G())
-            val mainActivity2 = mainActivity.W
-            Windows.f4881d = mainActivity.a0
-            Windows.f4880a = mainActivity2!!.resources.getDimensionPixelSize(R.dimen.taskbar_height)
-            val mainActivity3 = mainActivity.W!!
-            val viewGroup = mainActivity.h0!!
-            WindowSize.f4872d = Handler(Looper.getMainLooper())
-            WindowSize.f4871a = viewGroup.width
-            val height = viewGroup.height
-            WindowSize.b = height
-            val f2 = height.toFloat()
-            val f3 = Windows.f4880a.toFloat()
-            WindowSize.f4873e = (0.95f * f2) - f3
-            WindowSize.f4874f = (f2 * 0.9f) - f3
-            WindowSize.g = (WindowSize.f4871a.toDouble() * 0.82).toInt()
-            WindowSize.f4875h = (height.toDouble() * 0.86).toInt()
-            WindowSize.l = mainActivity3.resources.getDimensionPixelSize(R.dimen.ui_5dp)
-            WindowSize.f4877k = mainActivity3.resources.getDimensionPixelSize(R.dimen.app_window_margin)
-            mainActivity3.resources.getDimensionPixelSize(R.dimen.ui_12dp)
-            WindowSize.m = (WindowSize.b + Windows.f4880a) - WindowSize.l
-            // Floating windows follow the window layer from here on, including when the phone turns.
-            WindowSize.follow(viewGroup)
-            if (Global.f4840h && Global.g) {
-                ViewCompat.setOnApplyWindowInsetsListener(mainActivity.f0!!, null)
-            }
-            mainActivity.f0?.post(TaskbarRestoreTask(this, this.u, 0))
-            if (Global.t == null && Build.VERSION.SDK_INT >= 26) {
-                Global.v = DateTimeFormatter.ofPattern("EEEE, d MMMM").withZone(ZoneId.systemDefault())
-                Global.t = DateTimeFormatter.ofPattern("dd-MM-yyyy hh:mm a").withZone(ZoneId.systemDefault())
-                Global.u = DateTimeFormatter.ofPattern("EEEE, MMMM d, yyyy").withZone(ZoneId.systemDefault())
-            }
-            val mainActivity4 = mainActivity.W!!
-            if (Dialogs.f4892a == null) {
-                Dialogs.f4892a = AnimationUtils.loadAnimation(mainActivity4, R.anim.center_action_open_up)
-                Dialogs.c = AnimationUtils.loadAnimation(mainActivity4, R.anim.center_widgets_open)
-            }
-            if (Dialogs.b == null) {
-                Dialogs.b = AnimationUtils.loadAnimation(mainActivity4, R.anim.center_action_close_down)
-                Dialogs.f4893d = AnimationUtils.loadAnimation(mainActivity4, R.anim.center_widgets_close)
-            }
-            val mainActivity5 = mainActivity.W!!
-            Languages.f4887a = mainActivity5.resources.getStringArray(R.array.language_codes)
-            mainActivity5.resources.getStringArray(R.array.language_names)
-            AppExecutors.c().postDelayed(StartMenuConfigTask(this, 0), 500L)
-        }
-    }
-
     override fun A(str: String) {
         val fragment = a0?.findFragmentByTag(str) as? UIFragment
         windowsCall("f", fragment, t0)
@@ -546,47 +494,6 @@ class MainActivity : AppCompatActivity(), MainActivityIn, OnVolumeChangeListener
         }
         applyInterfaceScale(context, configuration, i2)
         super.attachBaseContext(context.createConfigurationContext(configuration))
-    }
-
-    private fun applyInterfaceScale(context: Context, configuration: Configuration, i2: Int) {
-        val resources = context.resources
-        if (i2 == 2) {
-            val fA = SharedPrefs.a(context)
-            Global.f4838e = fA
-            if ((fA != 1.0f || Global.s == 1) && Global.s != 0) {
-                Global.s = 0
-                val displayMetrics = context.resources.displayMetrics
-                val f2 = SharedPrefs.f4755a?.getFloat("original_density", displayMetrics.density) ?: displayMetrics.density
-                val f3 = SharedPrefs.f4755a?.getFloat("original_scaledDensity", displayMetrics.scaledDensity) ?: displayMetrics.scaledDensity
-                val f4 = SharedPrefs.f4755a?.getFloat("original_xdpi", displayMetrics.xdpi) ?: displayMetrics.xdpi
-                val f5 = SharedPrefs.f4755a?.getFloat("original_ydpi", displayMetrics.ydpi) ?: displayMetrics.ydpi
-                val sharedPreferences2 = SharedPrefs.f4755a
-                if (sharedPreferences2 != null && !sharedPreferences2.contains("original_density")) {
-                    val editorEdit = sharedPreferences2.edit()
-                    editorEdit.putFloat("original_density", displayMetrics.density)
-                    editorEdit.putFloat("original_scaledDensity", displayMetrics.scaledDensity)
-                    editorEdit.putFloat("original_xdpi", displayMetrics.xdpi)
-                    editorEdit.putFloat("original_ydpi", displayMetrics.ydpi)
-                    editorEdit.apply()
-                }
-                displayMetrics.density = f2 * fA
-                displayMetrics.scaledDensity = f3 * fA
-                displayMetrics.xdpi = f4 * fA
-                displayMetrics.ydpi = f5 * fA
-                resources.displayMetrics.setTo(displayMetrics)
-                if (context.resources.configuration.smallestScreenWidthDp != 0) {
-                    try {
-                        configuration.densityDpi = (displayMetrics.density * 160.0f).toInt()
-                        @Suppress("DEPRECATION")
-                        resources.updateConfiguration(configuration, displayMetrics)
-                    } catch (_: Exception) {
-                    }
-                }
-            }
-        } else {
-            Global.s = -1
-            Global.f4838e = 1.0f
-        }
     }
 
     override fun b(str: String, drawable: BitmapDrawable?) {

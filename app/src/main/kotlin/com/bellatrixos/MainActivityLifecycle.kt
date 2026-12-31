@@ -65,7 +65,6 @@ import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.ItemTouchHelper
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
-import com.bellatrixos.MainActivity.AnonymousClass1
 import com.bellatrixos.MainActivity.Companion.u1
 import com.bellatrixos.app_explorer.UIExplorer
 import com.bellatrixos.app_installer.IconManager
@@ -333,7 +332,7 @@ internal fun MainActivity.setUpDesktop(bundle: Bundle?) {
         this.h1 = true
     }
     try { AppExecutors.b().execute(DesktopSetupTask(this, i3)) } catch (_: Throwable) {}
-    this.f0?.viewTreeObserver?.addOnGlobalLayoutListener(AnonymousClass1(bundle))
+    this.f0?.viewTreeObserver?.addOnGlobalLayoutListener(MainActivityLayoutListener(this, bundle))
     wallpaperChanged =
         registerNotExported(IntentFilter(Intent.ACTION_WALLPAPER_CHANGED)) {
             (application as? App)?.runtime?.themes?.noteSystemWallpaperChanged()
