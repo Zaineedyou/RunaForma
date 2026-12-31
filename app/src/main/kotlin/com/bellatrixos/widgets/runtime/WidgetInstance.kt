@@ -252,12 +252,6 @@ class WidgetInstance(
     internal val sprites = java.util.IdentityHashMap<Value, Sprite>()
 
     /** The runs of [rows], parsed once; called while drawing, on the main thread. */
-    fun sprite(rows: Value): Sprite {
-        sprites[rows]?.let { return it }
-        // Art built anew each frame would otherwise pile up.
-        if (sprites.size >= MAX_SPRITES) sprites.clear()
-        return Sprite.parse(rows).also { sprites[rows] = it }
-    }
 
     /** Bumped whenever a source updates; album art follows it. */
     val updates = mutableIntStateOf(0)
@@ -294,22 +288,6 @@ class WidgetInstance(
         program.globals.forEachIndexed { i, g -> if (g is Global.State) write(i, eval(g.init, root, g.name)) }
         restore()
         unseal()
-    }
-
-    internal fun unseal() {
-        val file = secretFile?.takeIf { secrets.isNotEmpty() && it.exists() } ?: return
-        // As if just written: one that can't be read (another install's key, or a keystore not ready yet) stays for the
-        // next start, rather than being deleted as all unset, until a secret is set again.
-        lastSealed = secrets.map { read(it) }
-        val unreadable = "couldn't read the secrets it kept, so it asks for them again"
-        val text = runCatching { file.readBytes() }.getOrNull()?.let(services::unseal)?.toString(Charsets.UTF_8) ?: return report(unreadable)
-        val saved = (runCatching { Json.parse(text) }.getOrNull() as? Obj)?.fields ?: return report(unreadable)
-        for (i in secrets) {
-            val name = program.globals[i].name
-            // Sealed for other servers: the file was changed to send it elsewhere, so it's asked for again.
-            if ((saved[name] as? Obj)?.fields?.get("hosts") == hosts(name)) (saved[name] as Obj).fields["value"]?.let { write(i, it) }
-        }
-        lastSealed = secrets.map { read(it) }
     }
 
     override fun read(slot: Int): Value = cells[slot]!!.value
@@ -372,51 +350,23 @@ class WidgetInstance(
         }
     }
 
-    fun setTile(
-        cols: Int?,
-        rows: Int?,
-        widthDp: Double?,
-        heightDp: Double?,
-    ) {
-        val old = tileSize.value
-        tileSize.value = listOf(cols?.toDouble() ?: old[0], rows?.toDouble() ?: old[1], widthDp ?: old[2], heightDp ?: old[3])
-    }
 
     /** The screen's size in dp, while it's open. */
     internal val screenSize = mutableStateOf(listOf<Double?>(null, null), structuralEqualityPolicy())
 
-    fun setScreen(
-        widthDp: Double,
-        heightDp: Double,
-    ) {
-        screenSize.value = listOf(widthDp, heightDp)
-    }
 
     /** How much of the screen's bottom the navigation bar covers, in dp: only an app with `edge` draws there. */
     internal val screenInset = mutableDoubleStateOf(0.0)
 
-    fun setScreenInset(dp: Double) {
-        screenInset.doubleValue = dp
-    }
 
     /** How much of the screen's top a camera cutout covers, in dp: only an app with `statusBar: false` draws there. */
     internal val screenTop = mutableDoubleStateOf(0.0)
 
-    fun setScreenTop(dp: Double) {
-        screenTop.doubleValue = dp
-    }
 
     /** How much of an edge face's left and right a camera cutout covers, in dp, in landscape. */
     internal val screenLeft = mutableDoubleStateOf(0.0)
     internal val screenRight = mutableDoubleStateOf(0.0)
 
-    fun setScreenSides(
-        left: Double,
-        right: Double,
-    ) {
-        screenLeft.doubleValue = left
-        screenRight.doubleValue = right
-    }
 
     /**
      * A panel's `query`: reads the prompt bar's text, set by home while the panel shows. A reader, not a copy, so what
@@ -590,24 +540,6 @@ class WidgetInstance(
         }
     }
 
-    fun recordDraw(nanos: Long) {
-        val frame = nanos + tickNanos
-        tickNanos = 0
-        ticked = false
-        if (draws < WARMUP_DRAWS) {
-            draws++
-            return
-        }
-        drawAverage = drawAverage * 0.9 + frame * 0.1
-        if (!slow && drawAverage > SLOW_DRAW_NANOS && !keepsFullRate()) {
-            slow = true
-            // Once: a widget that hovers around the budget would otherwise report every time it crosses it.
-            if (!reportedSlow) report("drawing takes %.1f ms per frame; animating at half rate".format(drawAverage / 1e6))
-            reportedSlow = true
-        } else if (slow && (drawAverage < SLOW_DRAW_NANOS / 2 || keepsFullRate())) {
-            slow = false
-        }
-    }
 
     /** Evaluates [ev], turning errors into null plus a report; a broken binding never takes the launcher down. */
     fun eval(
@@ -662,44 +594,8 @@ class WidgetInstance(
         }
     }
 
-    /** See [WidgetImages.image]. */
-    fun image(src: String): WidgetImage? = images.image(src)
 
-    /** An Image node showing [src] came on screen, or left it ([on] false); see [WidgetImages.show]. */
-    fun imageShown(
-        src: String,
-        on: Boolean,
-    ) = if (on) images.show(src) else images.hide(src)
 
-    /** See [WidgetFonts.font]. */
-    fun font(src: String): androidx.compose.ui.text.font.FontFamily? = fonts.font(src)
-
-    /** Keeps values of sources and state across a reload of the same file, so saving doesn't flash "…". */
-    fun adopt(old: WidgetInstance) {
-        program.globals.forEachIndexed { i, g ->
-            if (g is Global.Source || g is Global.State || g is Global.Sampled) {
-                val j = old.program.globals.indexOfFirst { it.name == g.name && it::class == g::class }
-                // A secret only stays a secret, sent to the same servers; otherwise an edit could show it, or
-                // a plain state set by owl-send could become one.
-                val wasSecret = (old.program.globals.getOrNull(j) as? Global.State)?.secret == true
-                val isSecret = (g as? Global.State)?.secret == true
-                if ((wasSecret || isSecret) && (wasSecret != isSecret || old.program.secretHosts[g.name] != program.secretHosts[g.name])) return@forEachIndexed
-                if (j < 0) return@forEachIndexed
-                val v = old.read(j)
-                // A ws(...) connects anew, so it's closed until then: `when x.open` greets the new connection too.
-                val closed = (g as? Global.Source)?.takeIf { it.kind == "ws" && it.status }?.let { (v as? Obj)?.let { o -> Obj(o.fields + ("open" to FALSE)) } }
-                write(i, closed ?: v)
-            }
-        }
-        // What triggers last saw, so saving the file doesn't run a `when` again for a condition that was already true.
-        program.triggers.forEachIndexed { i, t ->
-            val o = old.program.triggers.getOrNull(i)
-            if (o?.kind == t.kind) seen[i] = old.seen[i]
-        }
-    }
-
-    /** Every source has a value; what a preview waits for. Reads state, so it can be observed. */
-    fun loaded() = program.globals.indices.all { program.globals[it] !is Global.Source || read(it) != Null || paused[it] == true }
 
     /** Sources whose command or URL is null: they wait without a value, and count as loaded. */
     internal val paused = mutableStateMapOf<Int, Boolean>()
@@ -710,19 +606,7 @@ class WidgetInstance(
     /** Sources running their command or fetch right now; what a pulled list's spinner waits for. */
     internal var fetches by mutableIntStateOf(0)
 
-    /** Whether a source is fetching. Reads state, so it can be observed. */
-    fun fetching() = fetches > 0
 
-    /**
-     * Runs the sources while [active] is true (home screen showing this page or
-     * a neighbour); otherwise they wait without polling.
-     */
-    fun start(
-        scope: CoroutineScope,
-        active: () -> Boolean,
-    ) {
-        startTimersAndListeners(scope, active)
-    }
 
     /** Per trigger, what it last saw: the time an `at` ran for, whether a `when` held, the value an `on` had. */
     internal val seen = arrayOfNulls<Value>(program.triggers.size)
@@ -747,21 +631,6 @@ class WidgetInstance(
     /** Whether an `every frame` trigger needs the frame clock to keep ticking, whatever reads `time`. */
     val runsEachFrame = program.triggers.any { it.kind == TriggerKind.FRAME }
 
-    /**
-     * Runs the `every frame` triggers, from the frame clock as it draws a frame: [dt] is the seconds since the last
-     * one, at most [MAX_FRAME_DT], so a widget coming back on screen doesn't move things by the whole time it was away.
-     * As often as the frames come, at most the widget's fps:, so no run limit.
-     */
-    fun frame(dt: Double) {
-        if (!runsEachFrame) return
-        val values = listOf(Num(dt.coerceIn(0.0, MAX_FRAME_DT)))
-        inTrigger = true
-        try {
-            for (t in program.triggers) if (t.kind == TriggerKind.FRAME) t.action.run(root, values)
-        } finally {
-            inTrigger = false
-        }
-    }
 
     /** A trigger's statements are running, not a tap's; see [sound]. */
     internal var inTrigger = false
@@ -772,73 +641,7 @@ class WidgetInstance(
     /** sound(...)s asked for so far: a clip still downloading doesn't play over a later one. */
     internal var sounds = 0
 
-    /** `owl-send <file> set name=value`: sets a state from outside; returns what went wrong, or null. */
-    fun setState(
-        name: String,
-        value: Value,
-    ): String? {
-        val i = program.globals.indexOfFirst { it.name == name }
-        if (i < 0 || program.globals[i] !is Global.State) {
-            val states = program.globals.filterIsInstance<Global.State>().joinToString { it.name }
-            return if (i < 0) "no state '$name' (states: ${states.ifEmpty { "none" }})" else "'$name' isn't a state, so it can't be set (states: ${states.ifEmpty { "none" }})"
-        }
-        // Only typed in on the phone, so a script can't swap in a token of its own.
-        if ((program.globals[i] as Global.State).secret) return "'$name' is a secret, so it can't be set from outside"
-        write(i, value)
-        refresh()
-        return null
-    }
 
-    /** Whether a face or an app keeps the status bar over it now: its `statusBar`, true unless it says otherwise. */
-    fun showsStatusBar() = program.statusBar?.let { eval(it, root, "statusBar").truthy } ?: true
-
-    /**
-     * How many frames a second the `time` animation gets now: its `fps`, kept from 1 to [MAX_FPS], else [MAX_FPS]. A
-     * `time` in it doesn't count as a read, or a clock nothing else reads would never stop.
-     */
-    fun frameRate(): Double {
-        val ev = program.fps ?: return MAX_FPS.toDouble()
-        val read = timeRead
-        val n = (eval(ev, root, "fps") as? Num)?.v
-        timeRead = read
-        return if (n == null || n.isNaN()) MAX_FPS.toDouble() else n.coerceIn(1.0, MAX_FPS.toDouble())
-    }
-
-    /** Whether a widget or a face holds the home screen still now: its `lock`, false unless it says otherwise. */
-    fun holdsHome() = program.lock?.let { eval(it, root, "lock").truthy } == true
-
-    /** Whether an app's Back goes up a level inside it now, because its `back` holds. */
-    fun canGoUp() = program.back?.let { eval(it, root, "back").truthy } == true
-
-    /** Runs an app's onBack while its `back` holds; false when Back should leave the app instead. */
-    fun goUp(): Boolean {
-        if (!canGoUp()) return false
-        program.onBack?.run(root, emptyList())
-        return true
-    }
-
-    /** What a panel's `enter` says Enter does now; null without one, "" for nothing to say. */
-    fun enterHint(): String? = program.enter?.let { eval(it, root, "enter").text() }
-
-    /** How much the backdrop behind a panel covers home, from its `opacity`: near-opaque without one, as home's widgets showing through make a drawer's icons hard to read. */
-    fun panelOpacity(): Float = program.opacity?.let { eval(it, root, "opacity").num()?.toFloat()?.coerceIn(0f, 1f) } ?: 0.97f
-
-    /** Runs a panel's onSubmit with [text] as `value`; false when it has none, and Enter does what the bar does. */
-    fun submit(text: String): Boolean {
-        val action = program.onSubmit ?: return false
-        action.run(root, listOf(Str(text)))
-        return true
-    }
-
-    /** Runs a panel's onKey with [key] (up, down, tab, shift-tab) as `value`; false when it has none, and the bar moves its own highlight. */
-    fun key(key: String): Boolean {
-        val action = program.onKey ?: return false
-        action.run(root, listOf(Str(key)))
-        return true
-    }
-
-    /** `owl-send <file> refresh`. */
-    fun refreshNow() = refresh()
 
     /**
      * Terminal nodes' sessions, by node. They keep running while the tile is
@@ -853,46 +656,7 @@ class WidgetInstance(
      */
     internal val browsers = HashMap<Any, EmbeddedBrowser>()
 
-    fun terminal(
-        node: Any,
-        command: String?,
-        fontSize: Double?,
-    ): EmbeddedTerminal {
-        terminals[node]?.let { if (it.command == command && it.fontSize == fontSize) return it else it.close() }
-        return services.terminal(command, fontSize).also { terminals[node] = it }
-    }
 
-    fun browser(
-        node: Any,
-        url: String?,
-        js: Boolean,
-        zoom: Double,
-    ): EmbeddedBrowser {
-        browsers[node]?.let {
-            if (it.url == url && it.js == js && it.zoom == zoom) return it
-            it.close()
-        }
-        return services.browser(url, js, zoom).also { browsers[node] = it }
-    }
-
-    /** [term] is one of this widget's terminals. */
-    fun owns(term: EmbeddedTerminal?) = term != null && term in terminals.values
-
-    /** [b] is one of this widget's pages. */
-    fun owns(b: EmbeddedBrowser?) = b != null && b in browsers.values
-
-    fun stop() {
-        services.sound(this, null, null)
-        jobs.forEach { it.cancel() }
-        jobs.clear()
-        terminals.values.forEach { it.close() }
-        terminals.clear()
-        browsers.values.forEach { it.close() }
-        browsers.clear()
-        // A change made during the write interval would otherwise be lost.
-        if (persisted.isNotEmpty()) save(persisted.map { read(it) })
-        if (secrets.isNotEmpty()) seal(secrets.map { read(it) })
-    }
 
     internal val lastSample = HashMap<Int, Value>()
 

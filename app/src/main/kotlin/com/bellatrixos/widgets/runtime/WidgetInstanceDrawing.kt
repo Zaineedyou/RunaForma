@@ -88,3 +88,41 @@ import kotlinx.coroutines.withTimeoutOrNull
 internal fun WidgetInstance.keepsFullRate() = program.kind == OwlKind.App && program.fps != null && frameRate() >= MAX_FPS
 
 internal fun WidgetInstance.refresh() = refreshes.update { it + 1 }
+
+/** See [WidgetImages.image]. */
+fun WidgetInstance.image(src: String): WidgetImage? = images.image(src)
+
+/** An Image node showing [src] came on screen, or left it ([on] false); see [WidgetImages.show]. */
+fun WidgetInstance.imageShown(
+    src: String,
+    on: Boolean,
+) = if (on) images.show(src) else images.hide(src)
+
+/** See [WidgetFonts.font]. */
+fun WidgetInstance.font(src: String): androidx.compose.ui.text.font.FontFamily? = fonts.font(src)
+
+fun WidgetInstance.recordDraw(nanos: Long) {
+    val frame = nanos + tickNanos
+    tickNanos = 0
+    ticked = false
+    if (draws < WARMUP_DRAWS) {
+        draws++
+        return
+    }
+    drawAverage = drawAverage * 0.9 + frame * 0.1
+    if (!slow && drawAverage > SLOW_DRAW_NANOS && !keepsFullRate()) {
+        slow = true
+        // Once: a widget that hovers around the budget would otherwise report every time it crosses it.
+        if (!reportedSlow) report("drawing takes %.1f ms per frame; animating at half rate".format(drawAverage / 1e6))
+        reportedSlow = true
+    } else if (slow && (drawAverage < SLOW_DRAW_NANOS / 2 || keepsFullRate())) {
+        slow = false
+    }
+}
+
+fun WidgetInstance.sprite(rows: Value): Sprite {
+    sprites[rows]?.let { return it }
+    // Art built anew each frame would otherwise pile up.
+    if (sprites.size >= MAX_SPRITES) sprites.clear()
+    return Sprite.parse(rows).also { sprites[rows] = it }
+}

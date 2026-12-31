@@ -89,3 +89,36 @@ internal fun WidgetInstance.frameSetting(name: String): Setting.Number {
         else -> if (keybar) Style.KEYBAR_BORDER_WIDTH else Style.TILE_BORDER_WIDTH
     }
 }
+
+fun WidgetInstance.setScreenSides(
+    left: Double,
+    right: Double,
+) {
+    screenLeft.doubleValue = left
+    screenRight.doubleValue = right
+}
+
+fun WidgetInstance.setScreenTop(dp: Double) {
+    screenTop.doubleValue = dp
+}
+
+fun WidgetInstance.setScreenInset(dp: Double) {
+    screenInset.doubleValue = dp
+}
+
+fun WidgetInstance.setScreen(
+    widthDp: Double,
+    heightDp: Double,
+) {
+    screenSize.value = listOf(widthDp, heightDp)
+}
+
+fun WidgetInstance.setTile(
+    cols: Int?,
+    rows: Int?,
+    widthDp: Double?,
+    heightDp: Double?,
+) {
+    val old = tileSize.value
+    tileSize.value = listOf(cols?.toDouble() ?: old[0], rows?.toDouble() ?: old[1], widthDp ?: old[2], heightDp ?: old[3])
+}

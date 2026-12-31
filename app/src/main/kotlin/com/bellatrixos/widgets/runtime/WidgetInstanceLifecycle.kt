@@ -339,3 +339,46 @@ internal fun WidgetInstance.sound(src: String) {
         services.sound(this@sound, file, bytes) { report("sound '$src' couldn't play: $it") }
     }
 }
+
+fun WidgetInstance.stop() {
+    services.sound(this, null, null)
+    jobs.forEach { it.cancel() }
+    jobs.clear()
+    terminals.values.forEach { it.close() }
+    terminals.clear()
+    browsers.values.forEach { it.close() }
+    browsers.clear()
+    // A change made during the write interval would otherwise be lost.
+    if (persisted.isNotEmpty()) save(persisted.map { read(it) })
+    if (secrets.isNotEmpty()) seal(secrets.map { read(it) })
+}
+
+/** Whether a source is fetching. Reads state, so it can be observed. */
+fun WidgetInstance.fetching() = fetches > 0
+
+/** Every source has a value; what a preview waits for. Reads state, so it can be observed. */
+fun WidgetInstance.loaded() = program.globals.indices.all { program.globals[it] !is Global.Source || read(it) != Null || paused[it] == true }
+
+/** Keeps values of sources and state across a reload of the same file, so saving doesn't flash "…". */
+fun WidgetInstance.adopt(old: WidgetInstance) {
+    program.globals.forEachIndexed { i, g ->
+        if (g is Global.Source || g is Global.State || g is Global.Sampled) {
+            val j = old.program.globals.indexOfFirst { it.name == g.name && it::class == g::class }
+            // A secret only stays a secret, sent to the same servers; otherwise an edit could show it, or
+            // a plain state set by owl-send could become one.
+            val wasSecret = (old.program.globals.getOrNull(j) as? Global.State)?.secret == true
+            val isSecret = (g as? Global.State)?.secret == true
+            if ((wasSecret || isSecret) && (wasSecret != isSecret || old.program.secretHosts[g.name] != program.secretHosts[g.name])) return@forEachIndexed
+            if (j < 0) return@forEachIndexed
+            val v = old.read(j)
+            // A ws(...) connects anew, so it's closed until then: `when x.open` greets the new connection too.
+            val closed = (g as? Global.Source)?.takeIf { it.kind == "ws" && it.status }?.let { (v as? Obj)?.let { o -> Obj(o.fields + ("open" to FALSE)) } }
+            write(i, closed ?: v)
+        }
+    }
+    // What triggers last saw, so saving the file doesn't run a `when` again for a condition that was already true.
+    program.triggers.forEachIndexed { i, t ->
+        val o = old.program.triggers.getOrNull(i)
+        if (o?.kind == t.kind) seen[i] = old.seen[i]
+    }
+}

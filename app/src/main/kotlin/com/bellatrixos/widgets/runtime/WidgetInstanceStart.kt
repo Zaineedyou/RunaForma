@@ -215,3 +215,14 @@ internal fun WidgetInstance.startTimersAndListeners(scope: CoroutineScope,
             }
     }
 }
+
+/**
+ * Runs the sources while [active] is true (home screen showing this page or
+ * a neighbour); otherwise they wait without polling.
+ */
+fun WidgetInstance.start(
+    scope: CoroutineScope,
+    active: () -> Boolean,
+) {
+    startTimersAndListeners(scope, active)
+}
