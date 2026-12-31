@@ -30,6 +30,7 @@ import kotlinx.coroutines.flow.collect
 import com.bellatrixos.widgets.appInstance
 import com.bellatrixos.widgets.appStarted
 import com.bellatrixos.widgets.appStopped
+import com.bellatrixos.widgets.runtime.goUp
 
 /**
  * An owl app (`app "name" { }`) inside a normal RunaForma floating window.

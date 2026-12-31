@@ -60,6 +60,7 @@ import com.bellatrixos.widgets.WidgetEngine.Companion.DRAWER
 import com.bellatrixos.widgets.WidgetEngine.Companion.STOCK_DRAWER
 import com.bellatrixos.widgets.WidgetEngine.Companion.KEYBAR
 import com.bellatrixos.widgets.WidgetEngine.Companion.STOCK_KEYBAR
+import com.bellatrixos.widgets.WidgetEngine.Companion.BAR_FILES
 import com.bellatrixos.widgets.WidgetEngine.Companion.HOME_BAR
 import com.bellatrixos.widgets.WidgetEngine.Companion.TASKBAR_BAR
 
@@ -72,10 +73,6 @@ fun WidgetEngine.screenInstance(): Pair<WidgetSpec, WidgetInstance>? {
 
 /** On a home page: a widget's tile, or a face; not an app, a panel or the extra keys. */
 fun WidgetEngine.onHome(spec: WidgetSpec) = spec.kind == OwlKind.Widget || spec.kind == OwlKind.Face
-
-fun WidgetEngine.keybarShown(shown: Boolean) {
-    keybarShown += if (shown) 1 else -1
-}
 
 /**
  * The extra keys over the soft keyboard: keybar.owl, else the stock ones, so keys that are gone or broken never leave a

@@ -314,10 +314,10 @@ private fun Pick(
 )
 
 /** The status line's room under the orb. */
-private val CAPTION = 28.dp
+internal val CAPTION = 28.dp
 
 /** The conversation's widest, its 16dp padding in: 560dp of text, as the approval card, a readable line on a tablet. */
-private val CONVERSATION = 592.dp
+internal val CONVERSATION = 592.dp
 
 /** One of the approval card's three answers, all the same size: [filled] for the one most taps want. */
 @Composable

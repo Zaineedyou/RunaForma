@@ -101,6 +101,7 @@ import com.bellatrixos.widgets.panelInstance
 import com.bellatrixos.widgets.WidgetEngine.Companion.TASKBAR_BAR
 import com.bellatrixos.widgets.runtime.enterHint
 import com.bellatrixos.widgets.runtime.submit
+import com.bellatrixos.widgets.runtime.onKey
 
 /**
  * How the prompt bar was summoned from outside it; Send asks the agent with what's typed (the panel's ask row),
@@ -173,7 +174,7 @@ internal fun PromptBar(
     }
 
     /** The drawer gets [key] with its `onKey`, and moves its own highlight; false without one, and the key goes on. */
-    fun drawerKey(key: String) = drawer()?.key(key) == true
+    fun drawerKey(key: String) = drawer()?.onKey(key) == true
 
     /** The agent picker over the bar, opened from the agent's name at its start. */
     var agentsOpen by remember { mutableStateOf(false) }

@@ -413,7 +413,7 @@ class BellatrixWallpaperService : WallpaperService() {
             if (visible) render()
         }
 
-        private fun releasePlayer() {
+        internal fun releasePlayer() {
             val p = player
             player = null
             if (p != null) {

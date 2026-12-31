@@ -122,7 +122,7 @@ fun WidgetInstance.submit(text: String): Boolean {
 }
 
 /** Runs a panel's onKey with [key] (up, down, tab, shift-tab) as `value`; false when it has none, and the bar moves its own highlight. */
-fun WidgetInstance.key(key: String): Boolean {
+fun WidgetInstance.onKey(key: String): Boolean {
     val action = program.onKey ?: return false
     action.run(root, listOf(Str(key)))
     return true

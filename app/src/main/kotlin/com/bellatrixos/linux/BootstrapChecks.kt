@@ -1,7 +1,5 @@
 package com.bellatrixos.linux
 
-private const val FORK_CHECK_SECONDS = 30L
-
 import android.content.Context
 import android.system.ErrnoException
 import android.system.Os
@@ -32,6 +30,8 @@ import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.zip.GZIPInputStream
 import kotlin.concurrent.thread
+
+private const val FORK_CHECK_SECONDS = 30L
 
 /** Guest sound and fork checks for [Bootstrap]. */
 internal fun Bootstrap.hasAlsaPulsePlugin() =

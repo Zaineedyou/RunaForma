@@ -118,6 +118,7 @@ import com.bellatrixos.widgets.removeWidget
 import com.bellatrixos.widgets.show
 import com.bellatrixos.widgets.waitsForLinux
 import com.bellatrixos.widgets.runtime.loaded
+import com.bellatrixos.widgets.runtime.holdsHome
 
 /** Home pages of JSON widgets on a snap grid, bordered and gapped like RunaForma windows. */
 @Composable

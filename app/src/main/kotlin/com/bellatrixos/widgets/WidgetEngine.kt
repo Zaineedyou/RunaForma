@@ -228,6 +228,10 @@ class WidgetEngine(
     /** How many places show the extra keys now (home, a Linux window); they're live only then. */
     internal var keybarShown by mutableIntStateOf(0)
 
+    fun keybarShown(shown: Boolean) {
+        keybarShown += if (shown) 1 else -1
+    }
+
 
 
 

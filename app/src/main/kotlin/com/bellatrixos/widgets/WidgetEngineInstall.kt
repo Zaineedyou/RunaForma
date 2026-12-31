@@ -66,7 +66,7 @@ import com.bellatrixos.widgets.WidgetEngine.Install
 import com.bellatrixos.widgets.runtime.stop
 
 /** Agents look for AGENTS.md / CLAUDE.md in the guest home; these point them at the widget docs. */
-fun WidgetEngine.guestManaged(): List<Managed> = guestManaged(context, proot)
+fun WidgetEngine.guestManaged(): List<Managed> = WidgetEngine.guestManaged(context, proot)
 
 /**
  * The widget docs, examples and default widgets. Defaults are the user's

@@ -4,7 +4,6 @@ import com.bellatrixos.linux.shellQuote
 import com.bellatrixos.widgets.WidgetEngine
 import org.json.JSONArray
 import org.json.JSONObject
-import com.bellatrixos.widgets.WidgetEngine
 
 /** What an agent did, read from its output by an [AgentLink]. */
 sealed interface LinkEvent {
