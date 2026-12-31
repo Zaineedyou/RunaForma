@@ -141,3 +141,129 @@ internal fun UIExplorer.selectNav(id: Int) {
         }
     }
 }
+
+/** Wires the inflated explorer view: adapters, navigation pane, toolbar buttons and listeners. */
+internal fun UIExplorer.setupAfterInit(view: View, z: Boolean) {
+    val adapter = E0 ?: return
+    val files = O0 ?: return
+    val c0Path = C0
+    if (c0Path == null) {
+        AppExecutors.a().execute(ExplorerRunnable(this, 3))
+    } else {
+        try {
+            val context = v0 ?: view.context
+            if (Global.w == null) {
+                Global.w = StorageDirs.a(context, Environment.getExternalStorageDirectory())
+            }
+            H0 = Environment.getExternalStorageDirectory()
+            val isImg = c0Path.contains("img/**")
+            val isTxt = c0Path.contains("txt/**")
+            val file = when {
+                isImg -> {
+                    q0(); D0(); Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS)
+                }
+                isTxt || isImg -> {
+                    q0(); D0(); File(Global.w?.a() ?: Environment.getExternalStorageDirectory().absolutePath)
+                }
+                else -> {
+                    D0(); File(c0Path)
+                }
+            }
+            s0(file)
+        } catch (_: Exception) {
+        }
+    }
+    adapter.I(Files.f4681h, files, true)
+    files.adapter = adapter
+    files.itemAnimator = null
+    files.setHasFixedSize(true)
+    files.setItemViewCacheSize(20)
+    files.setOnEmptyLongPressListener(ExplorerEmptyLongPress(this))
+    adapter.E = com.bellatrixos.searchapp.SearchResultClick(1, this)
+    adapter.F = ExplorerContextMenu(this)
+    files.setOnEmptyPressListener(ExplorerEmptyPress(this))
+
+    if (z) {
+        val nav = I0
+        val prefs = SharedPrefs.f4755a
+        val navWidth = prefs?.getInt("file_explorer_side_nav_width", 0) ?: 0
+        if (nav != null && navWidth != 0) {
+            val lp = nav.layoutParams
+            lp.width = navWidth
+            nav.layoutParams = lp
+        }
+        nav?.adapter = K0
+        nav?.itemAnimator = null
+        nav?.layoutManager = LinearLayoutManager(v0, RecyclerView.VERTICAL, false)
+        K0?.A = ExplorerNavClick(this)
+        val navAdapter = K0
+        if (navAdapter != null) {
+            val sel = when {
+                c0Path == null -> navAdapter.A(7)
+                c0Path.contains("img/**") -> navAdapter.A(2)
+                else -> navAdapter.A(8)
+            }
+            navAdapter.B(sel)
+        }
+        val search = z0
+        val fileAdapter = E0
+        if (search != null && fileAdapter != null) Navigation.b(search, fileAdapter)
+        val ctx = v0
+        val rv = I0
+        val handle = L0
+        val grip = M0
+        if (ctx != null && rv != null && handle != null && grip != null) {
+            Navigation.a(ctx, rv, handle, grip)
+        }
+    }
+
+    if ((Global.f4838e) > 0.8f && l1 == null) {
+        l1 = k1?.inflate() as? ExplorerFilesInfoView
+    }
+    N0.f4870e = ExplorerFocusResizeListener(this, view)
+    val isImgPicker = c0Path?.contains("img/**") == true || c0Path?.contains("txt/**") == true
+    S0?.isEnabled = !isImgPicker
+    S0?.setOnClickListener(ExplorerClick(this, 2))
+    Q0?.setOnClickListener(ExplorerClick(this, 3))
+    R0?.setOnClickListener(ExplorerClick(this, 4))
+    T0?.setOnClickListener(ExplorerClick(this, 5))
+    A0?.setResizeBtnListener { WindowSize.c(N0) }
+    A0?.setCloseBtnListener { p0() }
+    A0?.setMinimizeBtnListener { J0?.A(tag ?: "") }
+
+    val filesRv = O0
+    val homeRv = P0
+    val addr = Y0
+    val search = z0
+    if (filesRv != null && addr != null && search != null) {
+        filesRv.setOnTouchListener(com.bellatrixos.app_explorer.navigation.NavigationTouchListener(addr, search, 0))
+    }
+    if (homeRv != null && addr != null && search != null) {
+        homeRv.setOnTouchListener(com.bellatrixos.app_explorer.navigation.NavigationTouchListener(addr, search, 1))
+    }
+    val editText3 = Y0
+    if (editText3 != null) {
+        val bVar = ExplorerEnterPressed(this)
+        editText3.setOnEditorActionListener { textView, i7, keyEvent ->
+            var z2 = false
+            if (i7 == 2 || i7 == 6 || i7 == 3 || i7 == 4) {
+                bVar.f(textView.text.toString().trim())
+                editText3.clearFocus()
+                z2 = true
+            }
+            if (keyEvent != null && keyEvent.keyCode == 66 && keyEvent.action == 0) {
+                bVar.f(textView.text.toString().trim())
+                editText3.clearFocus()
+                z2 = true
+            }
+            z2
+        }
+        editText3.setOnFocusChangeListener { _, hasFocus ->
+            editText3.setText(if (hasFocus) a1 else b1)
+            if (hasFocus) editText3.post(ExplorerRunnable(this, 2))
+        }
+    }
+    E0?.D = ExplorerItemCountListener(this)
+    h1?.let { files.n0(it) }
+    files.setContextMenuListener(E0?.F)
+}

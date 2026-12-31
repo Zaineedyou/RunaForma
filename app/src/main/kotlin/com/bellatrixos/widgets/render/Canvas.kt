@@ -53,12 +53,9 @@ import androidx.compose.ui.unit.sp
 import com.bellatrixos.ui.LauncherStyle
 import com.bellatrixos.ui.Palette
 import com.bellatrixos.widgets.lang.Builtins
-import com.bellatrixos.widgets.lang.Camera
-import com.bellatrixos.widgets.lang.Mesh
 import com.bellatrixos.widgets.lang.Scene3d
 import com.bellatrixos.widgets.lang.Compiler
 import com.bellatrixos.widgets.lang.Env
-import com.bellatrixos.widgets.lang.Vec
 import com.bellatrixos.widgets.lang.Gradient
 import com.bellatrixos.widgets.lang.Lst
 import com.bellatrixos.widgets.lang.Null
@@ -94,7 +91,7 @@ private const val MAX_KEPT = 256
  * list or map they're made from: a top-level let's art is the same value until what it
  * reads changes, and comparing its contents would cost as much as building it again.
  */
-private class Kept {
+internal class Kept {
     /** Plain-color brushes by ARGB: most ops fill with one of a few colors. */
     val solids = HashMap<Int, SolidColor>()
     val paths = IdentityHashMap<Value, Path>()
@@ -118,7 +115,7 @@ private class Kept {
 private const val SVG_TEXTURE_SIDE = 256
 
 /** Where a scene's light comes from without `light:`: above, a little right and in front. */
-private val DEFAULT_LIGHT = floatArrayOf(0.4f, 1f, 0.6f)
+internal val DEFAULT_LIGHT = floatArrayOf(0.4f, 1f, 0.6f)
 
 /** How many frames an op that read `time` is drawn as it is before it's tried in a run again. */
 private const val MOVING_FRAMES = 60L
@@ -131,7 +128,7 @@ private const val CHURN_FRAMES = 3
  * recorded into a layer once and replayed every frame until something they read
  * changes. A scene that never moves under its sprites costs nothing to draw again.
  */
-private class Run(
+internal class Run(
     val layer: GraphicsLayer,
 ) {
     /** The ops it holds: from its start up to here. */
@@ -154,7 +151,7 @@ private class Run(
 }
 
 /** A Canvas's runs, by the list their ops are in and where they start in it; see [Run]. */
-private class Runs(
+internal class Runs(
     val graphics: GraphicsContext,
 ) {
     /** Bumped when a run goes stale, so the canvas draws again even if nothing it read itself changed. */
@@ -289,7 +286,7 @@ internal fun CanvasNode(
     }
 }
 
-private class Painter(
+internal class Painter(
     val inst: WidgetInstance,
     val measurer: TextMeasurer,
     val outer: DrawScope,
@@ -302,19 +299,19 @@ private class Painter(
     val height: Float,
 ) {
     /** The scene whose body is painted: its model(...) calls go into it. */
-    private var scene: Scene3d? = null
+    internal var scene: Scene3d? = null
 
-    private val at = FloatArray(3)
-    private val turn = FloatArray(3)
-    private val scale3 = FloatArray(3)
+    internal val at = FloatArray(3)
+    internal val turn = FloatArray(3)
+    internal val scale3 = FloatArray(3)
 
     var ops = 0
 
     /** Set while a moving op with ops inside it is drawn where runs are kept: its ops are painted the same way; see [inside]. */
-    private var keptInside: (() -> Env)? = null
+    internal var keptInside: (() -> Env)? = null
 
     /** What a lone op inside layer(alpha) { } is drawn at instead of in a layer of its own; see "layer". */
-    private var alpha = 1f
+    internal var alpha = 1f
 
     /** An op's number arguments; see draw(). */
     private val numbers = FloatArray(MAX_ARGS)
@@ -528,7 +525,7 @@ private class Painter(
     }
 
     /** Named arguments, evaluated when read: an op only pays for the ones it uses. */
-    private inner class NamedArgs(
+    inner class NamedArgs(
         private val evs: Map<String, com.bellatrixos.widgets.lang.Ev>,
         private val env: Env,
     ) {
@@ -577,7 +574,7 @@ private class Painter(
         val named = NamedArgs(n.named, env)
         // Transforms, text, images, clips and layers take no paint: skip evaluating it (this runs per op, per frame).
         when (n.op) {
-            "scene" -> return scene(n, env, first)
+            "scene" -> return scene(this, n, env, first)
             "model" -> return model(n, env, first)
             "translate" -> return translate(v[0], v[1]) { inside(n.children!!, env) }
             "rotate" -> return rotate(v[0], Offset(v.opt(n, 1), v.opt(n, 2))) { inside(n.children!!, env) }
@@ -734,102 +731,6 @@ private class Painter(
     }
 
     /**
-     * A scene: its models, gathered from its body, turned into triangles sorted far to near and drawn with
-     * one drawVertices call per image they're textured with.
-     */
-    private fun DrawScope.scene(
-        n: WNode.Draw,
-        env: Env,
-        camera: Value,
-    ) {
-        val named = NamedArgs(n.named, env)
-        val s = kept.scene
-        val light = named["light"]?.let { Vec.vec3(it, 0f, FloatArray(3)) } ?: DEFAULT_LIGHT
-        s.begin(Camera.of(camera), width, height, light, named["ambient"]?.num()?.toFloat() ?: 0.35f, named["fog"]?.let { Builtins.argb(it, inst) })
-        // Models are gathered, not drawn: nothing in here goes into runs of its own.
-        keptInside = null
-        scene = s
-        try {
-            paint(n.children!!, env)
-        } finally {
-            scene = null
-        }
-        s.finish()
-        if (s.triangles == 0) return
-        drawIntoCanvas { c ->
-            val canvas = c.nativeCanvas
-            val paint = kept.vertexPaint
-            paint.alpha = (alpha * 255).toInt()
-            for (b in 0 until s.batches) {
-                val t = s.batchTexture[b]
-                paint.shader = if (t >= 0) s.textures[t] as android.graphics.Shader else null
-                val start = s.batchStart[b]
-                canvas.drawVertices(
-                    android.graphics.Canvas.VertexMode.TRIANGLES,
-                    s.batchCount[b] * 6,
-                    s.verts,
-                    start * 6,
-                    // Always given, even untextured (no shader, so they're unused): hwui takes the texture pointer as
-                    // the array's plus the *vertex* offset, so a null array past the first triangle is a native crash.
-                    s.texs,
-                    start * 6,
-                    s.colors,
-                    start * 3,
-                    null,
-                    0,
-                    0,
-                    paint,
-                )
-            }
-            paint.shader = null
-        }
-    }
-
-    /** A model in the scene being painted: see [scene]. */
-    private fun model(
-        n: WNode.Draw,
-        env: Env,
-        first: Value,
-    ) {
-        val s = scene ?: return
-        // A mesh still loading, from a file or the web, draws nothing yet.
-        val mesh = first as? Mesh ?: if (first == Null) return else throw WidgetError("model(...) takes a mesh, like cube() or parseObj(text), not ${first.text().take(40)}")
-        val named = NamedArgs(n.named, env)
-        val color = named["color"]?.let { Builtins.argb(it, inst) } ?: Palette.foreground.toArgb()
-        val palette = if (mesh.palette.isEmpty()) null else IntArray(mesh.palette.size) { Builtins.argb(mesh.palette[it], inst) ?: color }
-        var shader: android.graphics.Shader? = null
-        var tw = 0f
-        var th = 0f
-        named["image"]?.takeIf { it != Null }?.let { src ->
-            texture(src.toString())?.let { (sh, bitmap) ->
-                shader = sh
-                tw = bitmap.width.toFloat()
-                th = bitmap.height.toFloat()
-            }
-        }
-        s.add(
-            mesh,
-            Vec.vec3(named["at"], 0f, at),
-            Vec.vec3(named["turn"], 0f, turn),
-            Vec.vec3(named["scale"], 1f, scale3),
-            color,
-            palette,
-            named["ambient"]?.num()?.toFloat() ?: Float.NaN,
-            named["smooth"]?.truthy ?: mesh.smooth,
-            named["twoSided"]?.truthy == true,
-            shader,
-            tw,
-            th,
-        )
-    }
-
-    /** The image at [src] as a repeating shader for a model, and its bitmap; null while it loads. */
-    private fun texture(src: String): Pair<android.graphics.BitmapShader, android.graphics.Bitmap>? {
-        val bitmap = kept.textures.bitmap(inst.image(src) ?: return null) ?: return null
-        return kept.textures.shader(bitmap) to bitmap
-    }
-
-    /**
      * Whether [n] looks the same drawn at an alpha as in a layer at that alpha: it has no ops
      * inside it and paints each pixel once. A shape with both a fill and a stroke paints its
      * edge twice, so the fill would show through the stroke, and text's letters can overlap
@@ -864,7 +765,7 @@ private class Painter(
  * Images as repeating shaders to texture with, kept by the bitmap they're of, for a Canvas's models and a Shader's
  * images. A texture is sampled as pixels, so an SVG is drawn into a bitmap first.
  */
-private class Textures(
+internal class Textures(
     /** Whether a shader runs from 0 to 1 across its image, as a Shader samples it, rather than in its pixels. */
     private val unit: Boolean,
 ) {
