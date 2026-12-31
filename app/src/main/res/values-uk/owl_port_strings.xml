@@ -189,6 +189,7 @@
     <string name="licenses_use_commons_compress">Unpacks downloads</string>
     <string name="licenses_use_androidsvg">Draws SVG icons</string>
     <string name="licenses_use_json">Reads and writes JSON</string>
+    <string name="licenses_use_omalauncher">Widget engine, Linux guest, agents and theming</string>
     <string name="share_in_saving">Saving to Linux…</string>
     <string name="share_in_saved">Saved to ~/Downloads</string>
     <string name="share_in_failed">Couldn\'t save it to Linux</string>

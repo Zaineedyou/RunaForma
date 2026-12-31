@@ -12,6 +12,31 @@ Licenses are those the upstream projects declare for the pinned versions below. 
 *(confirm upstream)* were not re-checked against the upstream repository when this file was
 written; check them before redistributing a modified build.
 
+## Omalauncher (adapted source code)
+
+| | |
+|---|---|
+| Project | [Omalauncher](https://github.com/SimonSchubert/omalauncher) |
+| License | [MIT](https://github.com/SimonSchubert/omalauncher/blob/main/LICENSE) |
+| Copyright | (c) 2026 Simon Schubert and contributors |
+
+RunaForma grew by merging Omalauncher's agentic features into the launcher (the rule is in
+[`AGENTS.md`](AGENTS.md)). The following subsystems are adapted from Omalauncher's source,
+rewritten where the two launchers' runtimes and UI differ:
+
+- the **OWL widget language**: the `owl/` compiler and the widget engine that runs `.owl`
+  files (`app/src/main/kotlin/com/bellatrixos/widgets/`),
+- **home widgets and the widget store**, including widget sharing,
+- **coding agents** and the **voice assistant**,
+- **Omarchy theming** (`theme/`): themes, wallpapers and guest theme sync,
+- the **Linux guest**: the terminal and floating terminal windows, the PRoot launch and
+  management, GPU acceleration (`wlbridge`, Mesa zink), package management, guest apps and
+  the bridges to the phone (files, clipboard, screen share, audio),
+- the **file manager**, editor and picker activities.
+
+Omalauncher's MIT license requires its copyright notice to accompany copies of the adapted
+code; it is reproduced in [`NOTICE`](NOTICE) and shown in the app under **Settings → Licenses**.
+
 ## Mozilla
 
 ### GeckoView — Firefox's engine

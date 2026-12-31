@@ -9,6 +9,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Bel
 
 ## [Unreleased]
 
+### Added
+- Settings → Licenses now credits Omalauncher (MIT License): the OWL widget engine, Linux guest, coding agents, voice assistant, Omarchy theming, widget store and file manager are adapted from it. `NOTICE` and `THIRD_PARTY.md` carry the same attribution.
+
 ## [3.4.39] - 2026-12-31
 
 ### Changed

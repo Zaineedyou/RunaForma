@@ -8,6 +8,17 @@ This product includes software from third parties. Each keeps its own license; t
 versions, sources and license names, is in THIRD_PARTY.md. The main components are also shown,
 with their license texts, in the app under Settings -> Licenses.
 
+Omalauncher
+-----------
+RunaForma includes code adapted from Omalauncher
+(https://github.com/SimonSchubert/omalauncher) by Simon Schubert and contributors: the OWL widget
+language and engine, home-screen widgets and the widget store, coding agents and the voice
+assistant, Omarchy theming, the Linux guest (terminal, PRoot, GPU acceleration and package
+management), the file manager and related interfaces. The adapted parts remain under the MIT
+License:
+  Copyright (c) 2026 Simon Schubert and contributors
+  https://github.com/SimonSchubert/omalauncher/blob/main/LICENSE
+
 Mozilla
 -------
 The Browser renders pages with GeckoView, Firefox's engine

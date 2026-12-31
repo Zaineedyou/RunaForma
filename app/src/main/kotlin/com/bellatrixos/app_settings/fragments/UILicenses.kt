@@ -42,6 +42,16 @@ class UILicenses : Fragment() {
         val COMPONENTS =
             listOf(
                 Component(
+                    "Omalauncher",
+                    R.string.licenses_use_omalauncher,
+                    "mit",
+                    "Copyright (c) 2026 Simon Schubert and contributors. The OWL widget language and engine, home widgets " +
+                        "and the widget store, coding agents, the voice assistant, Omarchy theming, the Linux guest " +
+                        "(terminal, PRoot, GPU acceleration and packages), the file manager and related interfaces are " +
+                        "adapted from Omalauncher.",
+                    "https://github.com/SimonSchubert/omalauncher",
+                ),
+                Component(
                     "GeckoView",
                     R.string.licenses_use_geckoview,
                     "mpl-2.0",
