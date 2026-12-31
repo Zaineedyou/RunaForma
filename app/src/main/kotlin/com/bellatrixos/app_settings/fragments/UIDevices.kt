@@ -17,6 +17,10 @@ import com.bellatrixos.app_settings.UISettings
 import com.bellatrixos.widgets.cards.UISettingsCard
 import com.bellatrixos.widgets.cards.UISettingsCardSwitch
 import com.bellatrixos.windows.drivers.network.Network
+import com.bellatrixos.app_settings.p0
+import com.bellatrixos.app_settings.q0
+import com.bellatrixos.app_settings.s0
+import com.bellatrixos.app_settings.t0
 
 /** Halaman perangkat: mouse, bluetooth, printer, dan display. */
 class UIDevices : Fragment() {

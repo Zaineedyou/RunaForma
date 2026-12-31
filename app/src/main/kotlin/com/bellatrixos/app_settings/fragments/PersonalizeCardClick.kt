@@ -1,6 +1,10 @@
 package com.bellatrixos.app_settings.fragments
 
 import android.view.View
+import com.bellatrixos.app_settings.p0
+import com.bellatrixos.app_settings.q0
+import com.bellatrixos.app_settings.s0
+import com.bellatrixos.app_settings.t0
 
 /** Klik kartu pada pengaturan personalisasi. */
 class PersonalizeCardClick(@JvmField val v: UIPersonalize, @JvmField val u: Int) : View.OnClickListener {

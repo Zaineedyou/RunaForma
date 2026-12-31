@@ -20,6 +20,10 @@ import com.bellatrixos.variables.Global
 import com.bellatrixos.widgets.cards.UISettingsCardSpinner
 import com.bellatrixos.widgets.cards.UISettingsCardSpinnerText
 import com.bellatrixos.widgets.cards.UISettingsCardSwitch
+import com.bellatrixos.app_settings.p0
+import com.bellatrixos.app_settings.q0
+import com.bellatrixos.app_settings.s0
+import com.bellatrixos.app_settings.t0
 
 /** Halaman tampilan. Runnable `g` case 2 di-inline dari helper media3. */
 class UIDisplay : SFragment() {

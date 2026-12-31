@@ -17,6 +17,10 @@ import com.bellatrixos.windows.Windows
 import com.bumptech.glide.Glide
 import java.util.Locale
 import java.util.TimeZone
+import com.bellatrixos.app_settings.p0
+import com.bellatrixos.app_settings.q0
+import com.bellatrixos.app_settings.s0
+import com.bellatrixos.app_settings.t0
 
 /** Runnable bersama: wallpaper error, start menu, taskbar, dan waktu. */
 class SharedSettingsTask(@JvmField val u: Int, @JvmField val v: Any?) : Runnable {

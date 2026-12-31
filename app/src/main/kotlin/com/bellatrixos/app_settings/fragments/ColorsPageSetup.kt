@@ -9,6 +9,10 @@ import com.bellatrixos.database.SharedPrefs
 import com.bellatrixos.theme.ColorMode
 import com.bellatrixos.widgets.cards.UISettingsCardSpinner
 import com.bellatrixos.windows.config.Themes
+import com.bellatrixos.app_settings.p0
+import com.bellatrixos.app_settings.q0
+import com.bellatrixos.app_settings.s0
+import com.bellatrixos.app_settings.t0
 
 /**
  * Runnable sintetis UIColors (`l`). u=0: jadwal muat data; u=1: siapkan adapter/UI.

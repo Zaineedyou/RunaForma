@@ -14,6 +14,10 @@ import com.bellatrixos.app_settings.UISettings
 import com.bellatrixos.interfaces.MainActivityIn
 import com.bellatrixos.widgets.cards.UISettingsCard
 import com.bellatrixos.windows.drivers.Display
+import com.bellatrixos.app_settings.p0
+import com.bellatrixos.app_settings.q0
+import com.bellatrixos.app_settings.s0
+import com.bellatrixos.app_settings.t0
 
 /** Halaman sistem. */
 class UISystem : Fragment() {

@@ -9,6 +9,10 @@ import com.bellatrixos.database.SharedPrefs
 import com.bellatrixos.variables.Global
 import com.bellatrixos.windows.dialogs.UIDialog
 import com.bumptech.glide.Glide
+import com.bellatrixos.app_settings.p0
+import com.bellatrixos.app_settings.q0
+import com.bellatrixos.app_settings.s0
+import com.bellatrixos.app_settings.t0
 
 /** Klik bersama: navigasi About, skala tampilan, home settings, dan pembersihan cache. */
 class SharedSettingsClick(@JvmField val u: Int, @JvmField val v: Any?) : View.OnClickListener {

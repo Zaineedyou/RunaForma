@@ -10,6 +10,10 @@ import com.bellatrixos.windows.icons.IconEngine
 import com.bellatrixos.windows.icons.IconPack
 import com.bellatrixos.windows.icons.dialogs.IconViewBinder
 import com.bellatrixos.windows.icons.models.IconPackItem
+import com.bellatrixos.app_settings.p0
+import com.bellatrixos.app_settings.q0
+import com.bellatrixos.app_settings.s0
+import com.bellatrixos.app_settings.t0
 
 /** Klik kartu pada halaman Apps (termasuk dialog pemilih paket ikon). */
 class AppsPageClick(@JvmField val v: UIApps, @JvmField val u: Int) : View.OnClickListener {
