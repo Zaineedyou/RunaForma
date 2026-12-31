@@ -79,6 +79,7 @@ import kotlinx.coroutines.selects.select
 import java.io.File
 import com.bellatrixos.widgets.lang.textOrNull
 import com.bellatrixos.widgets.lang.textFields
+import com.bellatrixos.widgets.runtime.WidgetInstance.Companion.MAX_FRAME_DT
 
 /** `owl-send <file> set name=value`: sets a state from outside; returns what went wrong, or null. */
 fun WidgetInstance.setState(

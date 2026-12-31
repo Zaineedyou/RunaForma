@@ -79,6 +79,9 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.selects.select
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
+import com.bellatrixos.widgets.runtime.WidgetInstance.Companion.WARMUP_DRAWS
+import com.bellatrixos.widgets.runtime.WidgetInstance.Companion.SLOW_DRAW_NANOS
+import com.bellatrixos.widgets.runtime.WidgetInstance.Companion.MAX_SPRITES
 
 /**
  * An app that asks for the top rate keeps it however long it draws: it has the screen to itself while it's used, and a
