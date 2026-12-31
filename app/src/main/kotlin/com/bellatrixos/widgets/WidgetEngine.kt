@@ -153,8 +153,6 @@ class WidgetEngine(
     /** All three, in the store's order. */
     val markets get() = listOf(market, faceMarket, appMarket)
 
-    /** The store for [kind]; panels have none, so they get the widgets'. */
-    fun market(kind: OwlKind) = markets.firstOrNull { it.kind == kind } ?: market
 
     /** Settings' "update all" for widgets and apps is running. */
     var updating by mutableStateOf(false)
@@ -162,28 +160,7 @@ class WidgetEngine(
     /** Why the last "update all" stopped short, or null. */
     var updateError by mutableStateOf<String?>(null)
 
-    /** Reloads every catalog now, on the engine's scope: leaving settings doesn't cancel it. */
-    fun checkUpdates() {
-        scope.launch { for (m in markets) m.refresh() }
-    }
 
-    /** Installs every store update but edited ones, which only the store replaces, on the engine's scope: leaving settings doesn't stop it. */
-    fun updateAll() {
-        if (updating) return
-        updating = true
-        updateError = null
-        scope.launch {
-            try {
-                for (m in markets) {
-                    for (e in m.updates.filterNot(m::edited)) {
-                        m.install(e, page = 0)?.let { updateError = "${e.name}: $it" }
-                    }
-                }
-            } finally {
-                updating = false
-            }
-        }
-    }
 
     /** Widgets whose packages the user already agreed to (store installs): install them without asking again. */
     internal val autoInstall = HashSet<String>()
@@ -212,13 +189,7 @@ class WidgetEngine(
     /** Sources pause while no home screen is showing. */
     val visible get() = started > 0
 
-    fun homeStarted() {
-        started++
-    }
 
-    fun homeStopped() {
-        started = (started - 1).coerceAtLeast(0)
-    }
 
     /**
      * Linux is installed and running. Without it, widgets that need it
@@ -226,87 +197,25 @@ class WidgetEngine(
      */
     var linux by mutableStateOf(false)
 
-    /** Linux was installed or removed: starts or stops the widgets that need it; their cells stay theirs either way. */
-    fun linuxChanged(on: Boolean) {
-        if (linux == on) return
-        linux = on
-        if (!on) {
-            missing.clear()
-            installs.clear()
-        }
-        // Through the reload loop, so it never runs alongside a reload for a file change.
-        changes.trySend(false)
-    }
 
-    /** [spec] needs Linux, which isn't installed: it shows as a placeholder. */
-    fun waitsForLinux(spec: WidgetSpec) = !linux && spec.program?.needsLinux == true
 
     /** File name of the widget whose screen { } is open, full screen over home; see [screenInstance]. */
     var openScreen by mutableStateOf<String?>(null)
 
-    /** [name] is a running app, which opens in its own task (OwlAppActivity). */
-    fun isApp(name: String) = instances[name]?.program?.kind == OwlKind.App
 
-    /** A running app with its spec, for its activity; null once it's removed or stops compiling. */
-    fun appInstance(name: String): Pair<WidgetSpec, WidgetInstance>? {
-        val spec = specs.app(name) ?: return null
-        return instances[name]?.takeIf { it.program.kind == OwlKind.App }?.let { spec to it }
-    }
 
     /** Apps whose activity is started, by file name: a count, like [started]. They stay live while the home screen isn't showing. */
     internal val shownApps = mutableStateMapOf<String, Int>()
 
-    fun appStarted(name: String) {
-        shownApps[name] = (shownApps[name] ?: 0) + 1
-    }
 
-    fun appStopped(name: String) {
-        val n = (shownApps[name] ?: 0) - 1
-        if (n > 0) shownApps[name] = n else shownApps.remove(name)
-    }
 
     /** Apps that ran close(): their activity closes. */
     val appCloses = MutableSharedFlow<String>(extraBufferCapacity = 4)
 
-    /** App files that compile and can run here, for the app drawer. */
-    fun apps(): List<WidgetSpec> = specs.filter { it.kind == OwlKind.App && it.program != null && !waitsForLinux(it) }
 
-    /**
-     * Panel files, which gesture settings offer for swiping up and down; ones that don't compile too, to say so.
-     * The stock drawer and the two declarative surface files aren't swipe panels: [HOME_BAR] and [TASKBAR_BAR]
-     * draw over RunaForma's own home and taskbar, so offering them as a gesture target would open them as a
-     * separate full screen.
-     */
-    fun panels(): List<WidgetSpec> = specs.filter { spec ->
-        spec.kind == OwlKind.Panel && spec.file.name !in setOf(STOCK_DRAWER, HOME_BAR, TASKBAR_BAR)
-    }
 
-    /**
-     * A declarative surface file: a panel-kind OWL file drawn over a native RunaForma view rather than swiped open.
-     * [HOME_BAR] fills the home area above the taskbar; [TASKBAR_BAR] fills the taskbar itself. Both use
-     * Flex/Box/Anchor layout (owl 24), so they can tint or cover the native look without a second launcher screen
-     * or a second engine.
-     */
-    fun barInstance(name: String): WidgetInstance? {
-        val spec = specs.firstOrNull { it.file.name == name && it.kind == OwlKind.Panel } ?: return null
-        if (waitsForLinux(spec)) return null
-        return instances[name]?.takeIf { it.program.kind == OwlKind.Panel }
-    }
 
-    /**
-     * The panel the drawer shows above the prompt bar: the one picked for swiping up, else drawer.owl, else the stock
-     * drawer, so a drawer that's gone or broken never leaves the apps out of reach. Null until one runs.
-     */
-    fun drawerPanel(): String? = listOf(LauncherStyle.style[Style.SWIPE_UP], DRAWER, STOCK_DRAWER).firstOrNull { panelInstance(it) != null }
 
-    /** The running panel [name] with its spec, for home to show; null if it's gone, doesn't compile or can't run here. */
-    fun panelInstance(name: String): Pair<WidgetSpec, WidgetInstance>? {
-        // Surfaces belong over the native home/taskbar views, never in a swipe panel, even if style.toml names one by hand.
-        if (name in BAR_FILES) return null
-        val spec = specs.firstOrNull { it.file.name == name && it.kind == OwlKind.Panel } ?: return null
-        if (waitsForLinux(spec)) return null
-        return instances[name]?.takeIf { it.program.kind == OwlKind.Panel }?.let { spec to it }
-    }
 
     /** Panels on screen, by file name; set by home as they slide in and out. */
     var shownPanels by mutableStateOf(emptySet<String>())
@@ -314,93 +223,24 @@ class WidgetEngine(
     /** Panels that ran close(): home slides them away. */
     val panelCloses = MutableSharedFlow<String>(extraBufferCapacity = 4)
 
-    /** The panels gestures open: kept live while home shows, so one is ready the moment a swipe starts. */
-    internal fun gesturePanels() = setOfNotNull(drawerPanel(), LauncherStyle.style[Style.SWIPE_DOWN])
 
-    /**
-     * The extra keys over the soft keyboard: keybar.owl, else the stock ones, so keys that are gone or broken never leave a
-     * terminal without esc or the arrows. Null until one runs.
-     */
-    fun keybarInstance(): WidgetInstance? =
-        // Through specs, which are snapshot state, so the keys on screen follow a reload.
-        listOf(KEYBAR, STOCK_KEYBAR).firstNotNullOfOrNull { name -> specs.firstOrNull { it.file.name == name && it.kind == OwlKind.Keybar }?.let(::instance) }
 
     /** How many places show the extra keys now (home, a Linux window); they're live only then. */
     internal var keybarShown by mutableIntStateOf(0)
 
-    fun keybarShown(shown: Boolean) {
-        keybarShown += if (shown) 1 else -1
-    }
 
-    /** On a home page: a widget's tile, or a face; not an app, a panel or the extra keys. */
-    fun onHome(spec: WidgetSpec) = spec.kind == OwlKind.Widget || spec.kind == OwlKind.Face
 
-    /** The running widget whose screen is open, with its spec (for the title fallback). */
-    fun screenInstance(): Pair<WidgetSpec, WidgetInstance>? {
-        val name = openScreen ?: return null
-        val spec = specs.firstOrNull { it.file.name == name } ?: return null
-        return instance(spec)?.takeIf { it.program.screen != null }?.let { spec to it }
-    }
 
     /** The page on screen; widgets on it and its neighbours stay live, the rest pause. */
     var activePage by mutableIntStateOf(1)
 
-    /** Saves the page a file or a drag chose for [fileName]. */
-    fun setPage(
-        fileName: String,
-        page: Int,
-    ) = layout.setPage(fileName, page)
 
-    /**
-     * Home moves to [screen] (a foldable's cover screen or unfolded inner screen, or back): the layout's cells are that
-     * screen's from here on, and every widget stays on RunaForma's one page. No file is compiled again. The unfolded
-     * screen, the first time it shows once the widgets have loaded, rescales the main page's cells onto its wider grid
-     * (see [seedUnfolded]).
-     */
-    fun show(screen: Screen) {
-        val seeding = screen == Screen.UNFOLDED && loaded && !layout.has(screen)
-        if (seeding) seedUnfoldedScreen()
-        if (layout.screen == screen) {
-            if (seeding) repage()
-            return
-        }
-        layout.show(screen)
-        repage()
-    }
 
-    /**
-     * The user put [item] on home: an app they pinned, or a widget given a cell on the phone (a store add, a share, a
-     * drag). Its page is saved when it differs from the one its file asks for.
-     */
-    fun placedOnPhone(item: HomeItem) = item !is WidgetItem || layout.chosenPage(item.key) != null
 
-    /** Keeps [item] on its page, placing it at the least crowded spot there when the page is full. */
-    fun moveToFreePage(item: HomeItem): Int {
-        val page = item.page.coerceAtLeast(1)
-        moveToPage(item, page)
-        return page
-    }
 
-    /** A new face starts on the page after the last one in use. */
-    fun newFacePage() = (pages.maxOrNull() ?: 0) + 1
 
-    /** Pages stay in numeric order; the file's `[[page]]` order is what lays them out. */
-    fun arrangePages(order: List<Int>) = Unit
 
-    /** Removing a page moves its items to the one before it, if any. */
-    fun removePage(page: Int) {
-        if (pages.size <= 1 || page !in pages) return
-        val target = pages.filter { it < page }.maxOrNull() ?: pages.first { it != page }
-        for (item in itemsOn(page)) moveToPage(item, target)
-        if (activePage == page) activePage = target
-    }
 
-    /** Puts [item] on [page] of [screen] (the one shown unless said). */
-    fun moveToPage(
-        item: HomeItem,
-        page: Int,
-        screen: Screen = layout.screen,
-    ) {
         val target = page.coerceAtLeast(1)
         when (item) {
             is WidgetItem -> if (screen == layout.screen) placeOnPage(item.key, target) else layout.setPage(item.key, target, screen)
@@ -408,22 +248,8 @@ class WidgetEngine(
         }
     }
 
-    /** Puts the widget or face in [fileName] on [page], loaded already or not. */
-    fun placeOnPage(
-        fileName: String,
-        page: Int,
-    ) {
-        val target = page.coerceAtLeast(1)
-        setPage(fileName, target)
-        val i = specs.indexOfFirst { it.file.name == fileName }
-        if (i >= 0 && specs[i].page != target) specs[i] = specs[i].onPage(target)
-    }
 
-    /** An agent's terminal tile, which [addAgentWidget] made. */
-    fun isAgentWidget(spec: WidgetSpec) = spec.file.name.startsWith(AGENT_PREFIX)
 
-    /** [agent]'s terminal tile is on the home screen. */
-    fun hasAgentWidget(agent: Agent) = specs.any { it.file.name == agentWidgetFile(agent) }
 
     /** Adds an agent's terminal tile to [page]. */
     suspend fun addAgentWidget(
@@ -446,37 +272,9 @@ class WidgetEngine(
             File(dir, name).writeBytes(context.assets.open("widgets/$TERMINAL_ASSET").use { it.readBytes() })
         }
 
-    fun installDependenciesWhenLoaded(fileName: String) {
-        autoInstall += fileName
-    }
 
-    /**
-     * Takes a widget off the home screen, or an app out of the drawer (and its icon off home). Its file moves to
-     * .removed/ rather than being deleted: it may be an agent's work, and this is easy to undo by hand.
-     */
-    fun removeWidget(spec: WidgetSpec) {
-        val trash = File(dir, ".removed").apply { mkdirs() }
-        spec.file.renameTo(File(trash, spec.file.name))
-        instances.remove(spec.file.name)?.stop()
-        if (openScreen == spec.file.name) openScreen = null
-        shortcuts.removeOwl(spec)
-        specs.remove(spec)
-        forget(spec.file.name)
-    }
 
-    /** Widgets, pinned apps and folders on [page]. Wrappers compare by spec, so unchanged pages skip recomposition. */
-    fun itemsOn(page: Int): List<HomeItem> = itemsByPage[page].orEmpty()
 
-    /**
-     * Home's items by page as [screen] has them, shown or not. For layout.toml, which holds every screen; home
-     * draws from [itemsOn]. Widgets keep the spec object they were built with, so removal and recomposition
-     * still compare by identity.
-     */
-    fun itemsByPageOn(screen: Screen): Map<Int, List<HomeItem>> {
-        if (screen == layout.screen) return itemsByPage
-        val widgets = specs.filter(::onHome).map(::WidgetItem)
-        return (widgets + shortcuts.onGrid(screen)).groupBy { it.page }
-    }
 
     /** Built once per change rather than per call: home asks for every page on each recomposition, and drags ask often. */
     internal val itemsByPage by derivedStateOf {
@@ -508,88 +306,6 @@ class WidgetEngine(
     @Suppress("unused") // The same, for owl-send.
     internal var inboxObserver: FileObserver? = null
 
-    fun start() {
-        scope.launch {
-            withContext(Dispatchers.IO) {
-                dir.mkdirs()
-                checkDir.mkdirs()
-                // Requests from before this start have been given up on: owl-send waits a few seconds at most.
-                // The guest can write here: a link in the inbox's place must not take what it points to with it.
-                runCatching { LauncherData.deleteTree(inboxDir) }
-                inboxDir.mkdirs()
-                markets.forEach { it.load() }
-            }
-            // owl-check asks for a preview the launcher hasn't made yet by writing the file's hash to <file>.want.
-            checkObserver =
-                object : FileObserver(checkDir, CLOSE_WRITE or MOVED_TO) {
-                    override fun onEvent(
-                        event: Int,
-                        path: String?,
-                    ) {
-                        if (path != null && path.endsWith(".themes") && BuildConfig.DEBUG) {
-                            val file = File(checkDir, path)
-                            val screens = runCatching { file.readLines() }.getOrDefault(emptyList()).map { it.substringBefore('#').trim() }.filter { it.isNotEmpty() }
-                            file.delete()
-                            scope.launch { previewThemes(path.removeSuffix(".themes"), screens) }
-                            return
-                        }
-                        if (path == null || !path.endsWith(".want")) return
-                        val want = File(checkDir, path)
-                        val hash = runCatching { want.readText().trim() }.getOrNull()
-                        want.delete()
-                        val name = path.removeSuffix(".want")
-                        scope.launch { if (hash != null && hashes[name] == hash) requestPreview(name) }
-                    }
-                }.also { it.startWatching() }
-            launch { for (name in previewQueue) preview(name) }
-            inboxObserver =
-                object : FileObserver(inboxDir, CLOSE_WRITE or MOVED_TO) {
-                    override fun onEvent(
-                        event: Int,
-                        path: String?,
-                    ) {
-                        if (path != null && path.endsWith(".req")) scope.launch { receive(path.removeSuffix(".req")) }
-                    }
-                }.also { it.startWatching() }
-            observer =
-                object : FileObserver(dir, CLOSE_WRITE or MOVED_TO or MOVED_FROM or DELETE or CREATE) {
-                    override fun onEvent(
-                        event: Int,
-                        path: String?,
-                    ) {
-                        if (path != null && path.endsWith(".owl")) changes.trySend(true)
-                    }
-                }.also { it.startWatching() }
-            launch {
-                snapshotFlow { loaded }.first { it }
-                snapshotFlow { runtime.style.style[Style.COLUMNS] }.collect { layout.regrid(it, itemsByPageOn(Screen.MAIN).values.toList()) }
-            }
-            launch {
-                snapshotFlow { loaded }.first { it }
-                snapshotFlow { runtime.style.style[Style.UNFOLDED_COLUMNS] }.collect { layout.regrid(it, itemsByPageOn(Screen.UNFOLDED).values.toList(), Screen.UNFOLDED) }
-            }
-            // A new phone language, or one picked in settings: files with strings { } or lang() compile anew for it.
-            launch { AppLanguage.language.drop(1).collect { changes.trySend(false) } }
-            context.registerComponentCallbacks(
-                object : ComponentCallbacks {
-                    override fun onConfigurationChanged(newConfig: Configuration) {
-                        if (phoneLanguage() != language) changes.trySend(false)
-                    }
-
-                    @Deprecated("Deprecated in Java")
-                    override fun onLowMemory() = Unit
-                },
-            )
-            changes.trySend(false)
-            for (written in changes) {
-                // Editors write in several steps (truncate, write, rename); let them finish. Only then: home waits on the
-                // first load, and on the one that starts the widgets that need Linux.
-                if (written) delay(200)
-                changes.tryReceive()
-                reload(withContext(Dispatchers.IO) { widgetFiles() })
-            }
-        }
-    }
 
     /** New files that haven't compiled yet: home placed them at the default size. Main thread. */
     internal val unsized = HashSet<String>()
@@ -610,49 +326,8 @@ class WidgetEngine(
     /** Warnings already written, per file version, so reloads don't repeat them. */
     internal val warned = HashSet<String>()
 
-    /** Installs a widget's missing packages the way the bootstrap does: a full sync, so no partial upgrades. */
-    fun installDependencies(spec: WidgetSpec) {
-        val name = spec.file.name
-        val packages = missing[name].orEmpty()
-        if (packages.isEmpty() || installs[name] == Install.Running) return
-        installs[name] = Install.Running
-        scope.launch {
-            val (ok, tail) = runtime.packages.lock.withLock { withContext(Dispatchers.IO) { proot.runJob(Distro.active.installCommand(packages)) } }
-            if (ok) installs.remove(name) else installs[name] = Install.Failed(tail.toString())
-            // Other widgets may have been waiting on the same packages.
-            checkDependencies(specs.toList())
-        }
-    }
 
-    /**
-     * The widget docs, examples and default widgets. Defaults are the user's
-     * once edited or removed; the docs always match this app's language, as
-     * reference for agents. Examples aren't loaded until moved up into [dir].
-     */
-    fun managed(): List<Managed> {
-        fun asset(
-            path: String,
-            target: File,
-            policy: Policy,
-        ) = Managed.asset(context, path, target, policy)
 
-        val assets = context.assets
-        return buildList {
-            add(asset("widgets/README.md", File(dir, "README.md"), Policy.Owned))
-            for (name in assets.list("widgets/docs").orEmpty()) add(asset("widgets/docs/$name", File(dir, "docs/$name"), Policy.Owned))
-            for (name in assets.list("widgets/examples").orEmpty()) add(asset("widgets/examples/$name", File(dir, "examples/$name"), Policy.Seeded))
-            for (name in assets.list("widgets").orEmpty().filter { it.endsWith(".owl") }) add(asset("widgets/$name", File(dir, name), Policy.Seeded))
-            // The Flex/Box/Anchor examples on RunaForma's native bar, there from the first install so they can be tested.
-            add(Managed.text(File(dir, HOME_BAR), Policy.Seeded) { OwlBars.homeTemplate })
-            add(Managed.text(File(dir, TASKBAR_BAR), Policy.Seeded) { OwlBars.taskbarTemplate })
-            // Always as this launcher ships them, whatever became of drawer.owl and keybar.owl.
-            add(asset("widgets/$DRAWER", File(dir, STOCK_DRAWER), Policy.Owned))
-            add(asset("widgets/$KEYBAR", File(dir, STOCK_KEYBAR), Policy.Owned))
-        }
-    }
-
-    /** Agents look for AGENTS.md / CLAUDE.md in the guest home; these point them at the widget docs. */
-    fun guestManaged(): List<Managed> = guestManaged(context, proot)
 
     companion object {
         /**
