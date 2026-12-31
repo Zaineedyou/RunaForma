@@ -248,17 +248,25 @@ class UIPCUpdate : Fragment() {
         } else {
             builder.setNegativeButton(android.R.string.cancel, null)
         }
+        addShellGrantButton(builder, adb, context)
+        val dialog = builder.create()
+        dialog.show()
+        // Frost the content behind the glass on Android 12+, after the window and its
+        // decor view exist. Some vendors leave DecorView null until the first frame,
+        // so guard it and never take down the launcher over an OEM blur implementation.
+        blurBehind(dialog)
+    }
+
+    private fun addShellGrantButton(builder: AlertDialog.Builder, adb: AdbBridge?, context: android.content.Context) {
         if (adb != null && !adb.ready) {
             builder.setNeutralButton(R.string.adb_shell_grant) { _, _ ->
                 if (adb.status == ShellStatus.UNAVAILABLE) adb.openManager(context) else adb.requestPermission()
                 adb.refresh()
             }
         }
-        val dialog = builder.create()
-        dialog.show()
-        // Frost the content behind the glass on Android 12+, after the window and its
-        // decor view exist. Some vendors leave DecorView null until the first frame,
-        // so guard it and never take down the launcher over an OEM blur implementation.
+    }
+
+    private fun blurBehind(dialog: AlertDialog) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             dialog.window?.decorView?.post {
                 val window = dialog.window

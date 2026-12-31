@@ -148,6 +148,25 @@ object NativeTaskbarSkin {
                 ?.firstOrNull { node -> node.kind in setOf("Flex", "Row", "Column") && valueOf(instance, node, "visible")?.truthy != false }
                 ?.let { node -> px(activity, valueOf(instance, node, "gap")?.num()) }
                 ?: 0
+        spaceButtons(list, gap, original)
+
+        // A visible Text node's color tints the native taskbar icons; a hidden one leaves them alone.
+        val iconColor = iconColorOf(program, instance)
+        for ((i, button) in buttons.withIndex()) {
+            if (iconColor == null) button.u.colorFilter = original.filters.getOrNull(i)
+            else button.u.setColorFilter(iconColor, PorterDuff.Mode.SRC_IN)
+        }
+    }
+
+    private fun iconColorOf(program: com.bellatrixos.widgets.lang.Program, instance: com.bellatrixos.widgets.runtime.WidgetInstance): Int? {
+        return program.screen
+                ?.asSequence()
+                ?.elements()
+                ?.firstOrNull { node -> node.kind == "Text" && valueOf(instance, node, "visible")?.truthy != false }
+                ?.let { node -> valueOf(instance, node, "color")?.let { Builtins.argb(it, instance) } }
+    }
+
+    private fun spaceButtons(list: LinearLayout?, gap: Int, original: Original) {
         if (list != null) {
             for (i in 0 until list.childCount) {
                 val child = list.getChildAt(i)
@@ -157,18 +176,6 @@ object NativeTaskbarSkin {
                     if (gap > 0 && i > 0) gap else original.margins.getOrElse(i) { params.marginStart }
                 child.layoutParams = params
             }
-        }
-
-        // A visible Text node's color tints the native taskbar icons; a hidden one leaves them alone.
-        val iconColor =
-            program.screen
-                ?.asSequence()
-                ?.elements()
-                ?.firstOrNull { node -> node.kind == "Text" && valueOf(instance, node, "visible")?.truthy != false }
-                ?.let { node -> valueOf(instance, node, "color")?.let { Builtins.argb(it, instance) } }
-        for ((i, button) in buttons.withIndex()) {
-            if (iconColor == null) button.u.colorFilter = original.filters.getOrNull(i)
-            else button.u.setColorFilter(iconColor, PorterDuff.Mode.SRC_IN)
         }
     }
 

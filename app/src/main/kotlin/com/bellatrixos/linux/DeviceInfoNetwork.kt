@@ -126,7 +126,12 @@ internal fun DeviceInfo.readLiveNetIfaces(): List<LiveNetIface> {
             isWireless = true,
         )
     }
-    out += LiveNetIface(
+    out += loopbackIface()
+    return out
+}
+
+private fun loopbackIface(): LiveNetIface =
+    LiveNetIface(
         name = "lo",
         rxBytes = 0L,
         txBytes = 0L,
@@ -137,8 +142,6 @@ internal fun DeviceInfo.readLiveNetIfaces(): List<LiveNetIface> {
         linkMbps = 0,
         isWireless = false,
     )
-    return out
-}
 
 @Suppress("DEPRECATION")
 internal fun DeviceInfo.networkObj(): Obj {

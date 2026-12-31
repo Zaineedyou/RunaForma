@@ -86,49 +86,8 @@ object Json {
             if (depth >= MAX_DEPTH) fail("nested too deeply")
             depth++
             return when (val c = s[i]) {
-                '{' -> {
-                    i++
-                    val fields = LinkedHashMap<String, Value>()
-                    skip()
-                    if (s.getOrNull(i) == '}') {
-                        i++
-                    } else {
-                        while (true) {
-                            skip()
-                            if (s.getOrNull(i) != '"') fail("expected key")
-                            val key = string()
-                            skip()
-                            if (s.getOrNull(i++) != ':') fail("expected ':'")
-                            fields[key] = value()
-                            skip()
-                            when (s.getOrNull(i++)) {
-                                ',' -> continue
-                                '}' -> break
-                                else -> fail("expected ',' or '}'")
-                            }
-                        }
-                    }
-                    Obj(fields)
-                }
-                '[' -> {
-                    i++
-                    val items = ArrayList<Value>()
-                    skip()
-                    if (s.getOrNull(i) == ']') {
-                        i++
-                    } else {
-                        while (true) {
-                            items += value()
-                            skip()
-                            when (s.getOrNull(i++)) {
-                                ',' -> continue
-                                ']' -> break
-                                else -> fail("expected ',' or ']'")
-                            }
-                        }
-                    }
-                    Lst(items)
-                }
+                '{' -> objectValue()
+                '[' -> listValue()
                 '"' -> Str(string())
                 't' -> word("true", TRUE)
                 'f' -> word("false", FALSE)
@@ -141,6 +100,51 @@ object Json {
                     Num(s.substring(start, i).toDoubleOrNull() ?: fail("bad number"))
                 }
             }.also { depth-- }
+        }
+
+        private fun objectValue(): Value {
+            i++
+            val fields = LinkedHashMap<String, Value>()
+            skip()
+            if (s.getOrNull(i) == '}') {
+                i++
+            } else {
+                while (true) {
+                    skip()
+                    if (s.getOrNull(i) != '"') fail("expected key")
+                    val key = string()
+                    skip()
+                    if (s.getOrNull(i++) != ':') fail("expected ':'")
+                    fields[key] = value()
+                    skip()
+                    when (s.getOrNull(i++)) {
+                        ',' -> continue
+                        '}' -> break
+                        else -> fail("expected ',' or '}'")
+                    }
+                }
+            }
+            return Obj(fields)
+        }
+
+        private fun listValue(): Value {
+            i++
+            val items = ArrayList<Value>()
+            skip()
+            if (s.getOrNull(i) == ']') {
+                i++
+            } else {
+                while (true) {
+                    items += value()
+                    skip()
+                    when (s.getOrNull(i++)) {
+                        ',' -> continue
+                        ']' -> break
+                        else -> fail("expected ',' or ']'")
+                    }
+                }
+            }
+            return Lst(items)
         }
 
         fun word(

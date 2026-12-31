@@ -160,20 +160,24 @@ internal fun Compiler.source(d: Decl.Source): Global.Source {
             if (e.name !in ANDROID) fail("unknown android source '${e.name}' (${ANDROID.joinToString()})", e.pos)
             since("android.${e.name}", e.pos)
             // Listed with the commands, so the store shows it before anyone installs the widget.
-            if (e.name == "notifications") commands += "read Android notifications (apps, titles and text)"
-            if (e.name == "apps") commands += "read installed Android apps (names, packages and icons)"
-            if (e.name == "audio") commands += "analyse the audio other apps play, as levels per band (nothing is recorded or saved)"
-            if (e.name == "recent") commands += "read the recently opened apps"
-            if (e.name == "drawer") commands += "read the launcher's apps (names and icons)"
-            if (e.name == "speech") commands += "listen through the microphone after a tap, and read what you say"
-            if (e.name == "location") commands += "read the phone's approximate location, once you allow it"
-            if (e.name == "calendar") commands += "read events in the phone's calendars, once you allow it"
-            if (e.name == "airpods") commands += AIRPODS_COMMAND
-            if (e.name == "motion") commands += "read how the phone is tilted while it shows"
+            noteAndroidAccess(e.name)
             Global.Source(d.name, "android.${e.name}", null, (every ?: 60.0).coerceAtLeast(1.0), false, 0)
         }
         else -> fail("a source is cmd(\"...\"), stream(\"...\"), http(\"...\"), file(\"...\"), clock, or android.${ANDROID.joinToString("/")}", e.pos)
     }
+}
+
+private fun Compiler.noteAndroidAccess(name: String) {
+    if (name == "notifications") commands += "read Android notifications (apps, titles and text)"
+    if (name == "apps") commands += "read installed Android apps (names, packages and icons)"
+    if (name == "audio") commands += "analyse the audio other apps play, as levels per band (nothing is recorded or saved)"
+    if (name == "recent") commands += "read the recently opened apps"
+    if (name == "drawer") commands += "read the launcher's apps (names and icons)"
+    if (name == "speech") commands += "listen through the microphone after a tap, and read what you say"
+    if (name == "location") commands += "read the phone's approximate location, once you allow it"
+    if (name == "calendar") commands += "read events in the phone's calendars, once you allow it"
+    if (name == "airpods") commands += AIRPODS_COMMAND
+    if (name == "motion") commands += "read how the phone is tilted while it shows"
 }
 
 internal fun Compiler.requires(fields: List<Prop>): Map<String, List<String>> {

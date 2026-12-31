@@ -164,6 +164,10 @@ class UIBrowserTab : Fragment() {
     /** Hooks the page's events to this tab: its progress, title and address, its dialogs, downloads and permissions. */
     private fun wire(web: GeckoTabView) {
         // An extension closing the tab is the person pressing its close button.
+        bindPageCallbacks(web)
+    }
+
+    private fun bindPageCallbacks(web: GeckoTabView) {
         web.onExtensionClose = { t0?.findViewById<ImageButton>(R.id.btn_close_tab)?.performClick() }
         web.onProgress = { progress -> z0?.visibility = if (progress < 100) View.VISIBLE else View.GONE }
         web.onTitle = { title -> x0?.text = title }

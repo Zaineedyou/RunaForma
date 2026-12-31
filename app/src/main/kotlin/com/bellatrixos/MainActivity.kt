@@ -544,6 +544,11 @@ class MainActivity : AppCompatActivity(), MainActivityIn, OnVolumeChangeListener
             Locale.setDefault(locale)
             configuration.setLocale(locale)
         }
+        applyInterfaceScale(context, configuration, i2)
+        super.attachBaseContext(context.createConfigurationContext(configuration))
+    }
+
+    private fun applyInterfaceScale(context: Context, configuration: Configuration, i2: Int) {
         val resources = context.resources
         if (i2 == 2) {
             val fA = SharedPrefs.a(context)
@@ -582,7 +587,6 @@ class MainActivity : AppCompatActivity(), MainActivityIn, OnVolumeChangeListener
             Global.s = -1
             Global.f4838e = 1.0f
         }
-        super.attachBaseContext(context.createConfigurationContext(configuration))
     }
 
     override fun b(str: String, drawable: BitmapDrawable?) {

@@ -71,7 +71,20 @@ class SharedSettingsCallback(@JvmField val u: Int, @JvmField val v: Fragment) :
 
     override fun b(str: String) {
         val colors = v as? UIColors ?: return
-        val name = when (str) {
+        val name = themeColorName(str)
+        if (name != null) {
+            try {
+                CustomAccent.clear()
+                SharedPrefs.f4755a?.edit()?.putString("system_primary_color", name)?.apply()
+            } catch (_: Exception) {
+            } finally {
+                colors.x0?.n()
+            }
+        }
+    }
+
+    private fun themeColorName(color: String): String? =
+        when (color) {
             "#0063B1" -> "Blue1"
             "#0078D4" -> "Blue0"
             "#0099BC" -> "Cyan0"
@@ -122,16 +135,6 @@ class SharedSettingsCallback(@JvmField val u: Int, @JvmField val v: Fragment) :
             "#FFB900" -> "Yellow0"
             else -> null
         }
-        if (name != null) {
-            try {
-                CustomAccent.clear()
-                SharedPrefs.f4755a?.edit()?.putString("system_primary_color", name)?.apply()
-            } catch (_: Exception) {
-            } finally {
-                colors.x0?.n()
-            }
-        }
-    }
 
     /** SpinnerCallback.c — bahasa (u=5) atau perilaku klik mouse (default). */
     override fun c(i2: Int) {

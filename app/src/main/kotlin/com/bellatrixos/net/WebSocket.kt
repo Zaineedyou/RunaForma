@@ -90,21 +90,10 @@ class WebSocket private constructor(
                 val opcode = b0 and 0x0f
                 if (b0 and 0x70 != 0) fail(1002, "reserved bits set")
                 if (b1 and 0x80 != 0) fail(1002, "a masked frame from the server")
-                var length = (b1 and 0x7f).toLong()
-                if (length == 126L) {
-                    readFully(head, 2)
-                    length = number(head, 2)
-                } else if (length == 127L) {
-                    readFully(head, 8)
-                    length = number(head, 8)
-                    if (length < 0) fail(1002, "a frame over 2^63 bytes")
-                }
+                val length = frameLength(b1, head)
                 when (opcode) {
                     CLOSE, PING, PONG -> {
-                        if (!fin) fail(1002, "a fragmented control frame")
-                        if (length > 125) fail(1002, "a control frame over 125 bytes")
-                        val payload = ByteArray(length.toInt())
-                        readFully(payload, payload.size)
+                        val payload = controlPayload(fin, length)
                         when (opcode) {
                             PING -> write(PONG, payload)
                             CLOSE -> return closed(payload)
@@ -142,6 +131,27 @@ class WebSocket private constructor(
             socket.close()
             throw e
         }
+    }
+
+    private fun controlPayload(fin: Boolean, length: Long): ByteArray {
+        if (!fin) fail(1002, "a fragmented control frame")
+        if (length > 125) fail(1002, "a control frame over 125 bytes")
+        val payload = ByteArray(length.toInt())
+        readFully(payload, payload.size)
+        return payload
+    }
+
+    private fun frameLength(b1: Int, head: ByteArray): Long {
+        var length = (b1 and 0x7f).toLong()
+        if (length == 126L) {
+            readFully(head, 2)
+            length = number(head, 2)
+        } else if (length == 127L) {
+            readFully(head, 8)
+            length = number(head, 8)
+            if (length < 0) fail(1002, "a frame over 2^63 bytes")
+        }
+        return length
     }
 
     /** No close frame went out yet and the connection isn't broken. */

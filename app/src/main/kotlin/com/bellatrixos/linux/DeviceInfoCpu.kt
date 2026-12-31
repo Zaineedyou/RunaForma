@@ -119,17 +119,7 @@ internal fun DeviceInfo.probeCpuStatic(): CpuStatic {
 
     val hw = hardware ?: Build.HARDWARE.takeIf { it.isNotBlank() && it != Build.UNKNOWN }
     val board = Build.BOARD.takeIf { it.isNotBlank() && it != Build.UNKNOWN }
-    val socName =
-        buildString {
-            if (!socMfg.isNullOrBlank()) append(socMfg).append(' ')
-            when {
-                !socModel.isNullOrBlank() -> append(socModel)
-                !hw.isNullOrBlank() -> append(hw)
-                !modelName.isNullOrBlank() -> append(modelName)
-                else -> append("ARM64 SoC")
-            }
-        }.trim()
-
+    val socName = socDisplayName(socMfg, socModel, hw, modelName)
     return CpuStatic(
         socManufacturer = socMfg,
         socModel = socModel,
@@ -143,6 +133,17 @@ internal fun DeviceInfo.probeCpuStatic(): CpuStatic {
         coreArchs = coreArchs,
     )
 }
+
+private fun socDisplayName(socMfg: String?, socModel: String?, hw: String?, modelName: String?): String =
+        buildString {
+            if (!socMfg.isNullOrBlank()) append(socMfg).append(' ')
+            when {
+                !socModel.isNullOrBlank() -> append(socModel)
+                !hw.isNullOrBlank() -> append(hw)
+                !modelName.isNullOrBlank() -> append(modelName)
+                else -> append("ARM64 SoC")
+            }
+        }.trim()
 
 internal fun DeviceInfo.collectLiveCpu(): LiveCpu {
     val cores = Runtime.getRuntime().availableProcessors().coerceAtLeast(1)

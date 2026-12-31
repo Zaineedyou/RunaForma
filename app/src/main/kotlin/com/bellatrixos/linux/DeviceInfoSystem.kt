@@ -64,21 +64,7 @@ internal fun DeviceInfo.systemObj(): Obj {
     val uptimeS = SystemClock.elapsedRealtime() / 1000.0
     val awakeS = SystemClock.uptimeMillis() / 1000.0
     val pm = context.packageManager
-    val features =
-        mapOf(
-            "vulkan" to pm.hasSystemFeature(PackageManager.FEATURE_VULKAN_HARDWARE_VERSION),
-            "nfc" to pm.hasSystemFeature(PackageManager.FEATURE_NFC),
-            "bluetooth" to pm.hasSystemFeature(PackageManager.FEATURE_BLUETOOTH),
-            "ble" to pm.hasSystemFeature(PackageManager.FEATURE_BLUETOOTH_LE),
-            "fingerprint" to pm.hasSystemFeature(PackageManager.FEATURE_FINGERPRINT),
-            "usbHost" to pm.hasSystemFeature(PackageManager.FEATURE_USB_HOST),
-            "wifiDirect" to pm.hasSystemFeature(PackageManager.FEATURE_WIFI_DIRECT),
-            "cameraAny" to pm.hasSystemFeature(PackageManager.FEATURE_CAMERA_ANY),
-            "gps" to pm.hasSystemFeature(PackageManager.FEATURE_LOCATION_GPS),
-            "telephony" to pm.hasSystemFeature(PackageManager.FEATURE_TELEPHONY),
-            "audioLowLatency" to pm.hasSystemFeature(PackageManager.FEATURE_AUDIO_LOW_LATENCY),
-            "audioPro" to pm.hasSystemFeature(PackageManager.FEATURE_AUDIO_PRO),
-        )
+    val features = featureFlags(pm)
     val selinux =
         readText("/sys/fs/selinux/enforce")?.trim()?.let { if (it == "1") "Enforcing" else if (it == "0") "Permissive" else it }
             ?: runCatching {
@@ -124,6 +110,22 @@ internal fun DeviceInfo.systemObj(): Obj {
         ),
     )
 }
+
+private fun featureFlags(pm: PackageManager): Map<String, Boolean> =
+        mapOf(
+            "vulkan" to pm.hasSystemFeature(PackageManager.FEATURE_VULKAN_HARDWARE_VERSION),
+            "nfc" to pm.hasSystemFeature(PackageManager.FEATURE_NFC),
+            "bluetooth" to pm.hasSystemFeature(PackageManager.FEATURE_BLUETOOTH),
+            "ble" to pm.hasSystemFeature(PackageManager.FEATURE_BLUETOOTH_LE),
+            "fingerprint" to pm.hasSystemFeature(PackageManager.FEATURE_FINGERPRINT),
+            "usbHost" to pm.hasSystemFeature(PackageManager.FEATURE_USB_HOST),
+            "wifiDirect" to pm.hasSystemFeature(PackageManager.FEATURE_WIFI_DIRECT),
+            "cameraAny" to pm.hasSystemFeature(PackageManager.FEATURE_CAMERA_ANY),
+            "gps" to pm.hasSystemFeature(PackageManager.FEATURE_LOCATION_GPS),
+            "telephony" to pm.hasSystemFeature(PackageManager.FEATURE_TELEPHONY),
+            "audioLowLatency" to pm.hasSystemFeature(PackageManager.FEATURE_AUDIO_LOW_LATENCY),
+            "audioPro" to pm.hasSystemFeature(PackageManager.FEATURE_AUDIO_PRO),
+        )
 
 internal fun DeviceInfo.probeWidevine(): Map<String, Value> =
     runCatching {

@@ -9,6 +9,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Bel
 
 ## [Unreleased]
 
+### Changed
+- Internal cleanup with no intended behavior change: another round of oversized methods was shortened by extracting bodies into private functions across `MainActivity`, `MainActivityLifecycle`/`Listeners`, `GeckoTabView`, `UIBrowserTab`, `BlurFrameTask`, `UIMusic`, `UINotepad`, settings fragments, Linux device-info probes, `WebSocket`, `VoiceSessionAgent`, widget engine/runtime files, window dialogs and the OWL language files (`Bsp`, `Compiler`, `Json`, `Parser`, `ShellWords`, market `Review`).
+
 ## [3.4.38] - 2026-12-29
 
 ### Changed

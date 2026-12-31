@@ -129,12 +129,7 @@ object ShellWords {
                 }
                 // $(( arithmetic )) is a value, not a command: skip to its closing ))
                 c == '$' && s.startsWith("((", i + 1) -> {
-                    var depth = 0
-                    i++
-                    while (i < s.length) {
-                        if (s[i] == '(') depth++ else if (s[i] == ')' && --depth == 0) break
-                        i++
-                    }
+                    i = closingParen(s, i + 1)
                     cur.append(" _ ")
                     i++
                     continue
@@ -160,6 +155,17 @@ object ShellWords {
         }
         cut()
         return out
+    }
+
+    /** Index of the parenthesis that closes the group opening at [from]. */
+    private fun closingParen(s: String, from: Int): Int {
+        var depth = 0
+        var i = from
+        while (i < s.length) {
+            if (s[i] == '(') depth++ else if (s[i] == ')' && --depth == 0) break
+            i++
+        }
+        return i
     }
 
     private fun firstProgram(segment: String): String? {

@@ -116,14 +116,7 @@ class SmoothScrollEditText @JvmOverloads constructor(c: Context, a: AttributeSet
             }
             MotionEvent.ACTION_UP -> {
                 if (D) {
-                    C?.let { tracker ->
-                        tracker.addMovement(event)
-                        tracker.computeCurrentVelocity(1000)
-                        B.fling(0, scrollY, 0, (-tracker.yVelocity).toInt(), 0, 0, 0, I)
-                        postInvalidateOnAnimation()
-                        tracker.recycle()
-                        C = null
-                    }
+                    flingWithVelocity(event)
                     D = false
                     E = false
                     return true
@@ -140,5 +133,16 @@ class SmoothScrollEditText @JvmOverloads constructor(c: Context, a: AttributeSet
             }
         }
         return super.onTouchEvent(event)
+    }
+
+    private fun flingWithVelocity(event: MotionEvent) {
+        C?.let { tracker ->
+            tracker.addMovement(event)
+            tracker.computeCurrentVelocity(1000)
+            B.fling(0, scrollY, 0, (-tracker.yVelocity).toInt(), 0, 0, 0, I)
+            postInvalidateOnAnimation()
+            tracker.recycle()
+            C = null
+        }
     }
 }

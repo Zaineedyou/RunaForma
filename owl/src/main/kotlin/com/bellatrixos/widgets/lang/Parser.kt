@@ -84,17 +84,7 @@ class Parser private constructor(
             val word = start.text
             val after = peek()
             when {
-                word in TRIGGERS && !after.isP(":") && !after.isP("{") -> {
-                    if (!top) fail("'$word' is only allowed at the top of the widget")
-                    next()
-                    val e = expr()
-                    // `on x first { }`: for x's first value too; `on x each { }`: for every message of a ws(...) source.
-                    val first = word == "on" && t.type == T.Ident && t.text == "first"
-                    val each = word == "on" && t.type == T.Ident && t.text == "each"
-                    if (first || each) next()
-                    if (!t.isP("{")) fail("expected '{' with the statements to run: $word ... { ... }")
-                    decls += Decl.Trigger(word, e, handler(), start.pos, first, each)
-                }
+                word in TRIGGERS && !after.isP(":") && !after.isP("{") -> decls += trigger(word, top, start)
                 word == "if" -> items += ifItem()
                 word == "for" -> items += forItem()
                 word == "animate" && after.type == T.Ident -> {
@@ -129,21 +119,35 @@ class Parser private constructor(
                     punct("}")
                     items += Item.Node(word, b, start.pos)
                 }
-                after.isP("(") && !after.nl -> {
-                    val call = primary() as? Expr.Call ?: fail("expected a call", start)
-                    val b =
-                        if (t.isP("{") && !t.nl) {
-                            next()
-                            body().also { punct("}") }
-                        } else {
-                            null
-                        }
-                    items += Item.Call(call, b, start.pos)
-                }
+                after.isP("(") && !after.nl -> items += callItem(start)
                 else -> fail("expected ':' or '{' after '$word'", after)
             }
         }
         return Body(props, handlers, animations, items, decls)
+    }
+
+    private fun trigger(word: String, top: Boolean, start: Token): Decl.Trigger {
+        if (!top) fail("'$word' is only allowed at the top of the widget")
+        next()
+        val e = expr()
+        // `on x first { }`: for x's first value too; `on x each { }`: for every message of a ws(...) source.
+        val first = word == "on" && t.type == T.Ident && t.text == "first"
+        val each = word == "on" && t.type == T.Ident && t.text == "each"
+        if (first || each) next()
+        if (!t.isP("{")) fail("expected '{' with the statements to run: $word ... { ... }")
+        return Decl.Trigger(word, e, handler(), start.pos, first, each)
+    }
+
+    private fun callItem(start: Token): Item.Call {
+        val call = primary() as? Expr.Call ?: fail("expected a call", start)
+        val b =
+            if (t.isP("{") && !t.nl) {
+                next()
+                body().also { punct("}") }
+            } else {
+                null
+            }
+        return Item.Call(call, b, start.pos)
     }
 
     private fun ifItem(): Item.If {

@@ -46,21 +46,7 @@ class BlurFrameTask : Runnable {
 
     override fun run() {
         if (u == 0) {
-            val data = w as? String ?: return
-            val context = v as? Context ?: return
-            val suggested = x as? String ?: return
-            val downloads = y as? UIDownloads
-            val view = z as? View
-            try {
-                val payload = data.substring(data.indexOf(',') + 1)
-                val name = FileManager.a(context, data, suggested)
-                val target = FileManager.downloadsTarget(name) ?: return
-                FileManager.b(target, payload)
-                MediaScannerConnection.scanFile(context, arrayOf(target.absolutePath), null, null)
-                if (view != null) downloads?.b(view, target.name, 2)
-            } catch (_: Exception) {
-                return
-            }
+            saveDataUrlDownload()
             return
         }
 
@@ -106,6 +92,24 @@ class BlurFrameTask : Runnable {
             }
         } catch (_: Exception) {
             failure.run()
+        }
+    }
+
+    private fun saveDataUrlDownload() {
+        val data = w as? String ?: return
+        val context = v as? Context ?: return
+        val suggested = x as? String ?: return
+        val downloads = y as? UIDownloads
+        val view = z as? View
+        try {
+            val payload = data.substring(data.indexOf(',') + 1)
+            val name = FileManager.a(context, data, suggested)
+            val target = FileManager.downloadsTarget(name) ?: return
+            FileManager.b(target, payload)
+            MediaScannerConnection.scanFile(context, arrayOf(target.absolutePath), null, null)
+            if (view != null) downloads?.b(view, target.name, 2)
+        } catch (_: Exception) {
+            return
         }
     }
 }

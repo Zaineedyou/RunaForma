@@ -84,30 +84,7 @@ class DialogAppIcons : DialogFragment() {
         val negative = view.findViewById<Button>(R.id.btn_negative)
         I0 = view.findViewById(R.id.btnBack)
         negative.setOnClickListener { dismissAllowingStateLoss() }
-        I0?.setOnClickListener {
-            M0?.visibility = View.VISIBLE
-            L0?.visibility = View.GONE
-            I0?.visibility = View.INVISIBLE
-        }
-        if (P0 == null) {
-            val packs = ArrayList<IconPackItem>()
-            packs.add(
-                IconPackItem(
-                    ContextCompat.getDrawable(requireContext(), R.drawable.img_app_photos),
-                    "gallery",
-                    "Choose from Gallery"
-                )
-            )
-            packs.add(
-                IconPackItem(
-                    ContextCompat.getDrawable(requireContext(), R.drawable.img_icon_pack_default),
-                    "system",
-                    "System Default"
-                )
-            )
-            IconPack.a(requireContext(), packs)
-            P0 = ArrayList<Any>(packs)
-        }
+        bindImagePickerButton()
         val rows = ArrayList<Map<String, Any?>>()
         for (pack in P0!!) {
             val item = pack as? IconPackItem ?: continue
@@ -145,28 +122,57 @@ class DialogAppIcons : DialogFragment() {
                     AppExecutors.d().execute { IconListLoadTask(this@DialogAppIcons, 0).run() }
                 }
                 "gallery" -> launchPick(R0, null)
-                else -> {
-                    val context = requireContext()
-                    val pm: PackageManager = context.packageManager
-                    val pick = Intent("android.intent.action.PICK").apply {
-                        type = "image/*"
-                        setPackage(pkg)
-                    }
-                    if (pm.queryIntentActivities(pick, 0).isNotEmpty()) {
-                        launchPick(R0, pick)
-                        return@OnItemClickListener
-                    }
-                    val content = Intent("android.intent.action.GET_CONTENT").apply {
-                        type = "image/*"
-                        setPackage(pkg)
-                    }
-                    if (pm.queryIntentActivities(content, 0).isEmpty()) {
-                        Toast.makeText(context, R.string.settings_app_ic_pack_pick_empty, Toast.LENGTH_SHORT).show()
-                        return@OnItemClickListener
-                    }
-                    launchPick(R0, content)
-                }
+                else -> launchExternalPicker(pkg)
             }
+        }
+    }
+
+    private fun launchExternalPicker(pkg: String?) {
+        val context = requireContext()
+        val pm: PackageManager = context.packageManager
+        val pick = Intent("android.intent.action.PICK").apply {
+            type = "image/*"
+            setPackage(pkg)
+        }
+        if (pm.queryIntentActivities(pick, 0).isNotEmpty()) {
+            launchPick(R0, pick)
+            return
+        }
+        val content = Intent("android.intent.action.GET_CONTENT").apply {
+            type = "image/*"
+            setPackage(pkg)
+        }
+        if (pm.queryIntentActivities(content, 0).isEmpty()) {
+            Toast.makeText(context, R.string.settings_app_ic_pack_pick_empty, Toast.LENGTH_SHORT).show()
+            return
+        }
+        launchPick(R0, content)
+    }
+
+    private fun bindImagePickerButton() {
+        I0?.setOnClickListener {
+            M0?.visibility = View.VISIBLE
+            L0?.visibility = View.GONE
+            I0?.visibility = View.INVISIBLE
+        }
+        if (P0 == null) {
+            val packs = ArrayList<IconPackItem>()
+            packs.add(
+                IconPackItem(
+                    ContextCompat.getDrawable(requireContext(), R.drawable.img_app_photos),
+                    "gallery",
+                    "Choose from Gallery"
+                )
+            )
+            packs.add(
+                IconPackItem(
+                    ContextCompat.getDrawable(requireContext(), R.drawable.img_icon_pack_default),
+                    "system",
+                    "System Default"
+                )
+            )
+            IconPack.a(requireContext(), packs)
+            P0 = ArrayList<Any>(packs)
         }
     }
 

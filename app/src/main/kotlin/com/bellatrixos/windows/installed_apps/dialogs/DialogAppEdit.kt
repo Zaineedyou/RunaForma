@@ -124,6 +124,28 @@ class DialogAppEdit(
         A?.setText(strF)
         z?.setText(strA)
         IconEngine.b(v).c(str, AppEditCallbacks(0, this))
+        bindIconButton()
+        watchNameAndUrl()
+        bindConfirmButton()
+        close.setOnClickListener { dismiss() }
+    }
+
+    private fun watchNameAndUrl() {
+        val watcher = object : TextWatcher {
+            override fun afterTextChanged(editable: Editable?) {
+                val enabled = editable != null && editable.isNotEmpty()
+                this@DialogAppEdit.x?.isEnabled = enabled
+                this@DialogAppEdit.x?.alpha = if (enabled) 1.0f else 0.6f
+            }
+
+            override fun beforeTextChanged(charSequence: CharSequence?, i: Int, i2: Int, i3: Int) {}
+            override fun onTextChanged(charSequence: CharSequence?, i: Int, i2: Int, i3: Int) {}
+        }
+        A?.addTextChangedListener(watcher)
+        z?.addTextChangedListener(watcher)
+    }
+
+    private fun bindIconButton() {
         u?.setOnClickListener {
             if (B == null) {
                 val dialogAppIcons = DialogAppIcons()
@@ -143,18 +165,9 @@ class DialogAppEdit(
             }
             B?.show(C, "DialogIconList")
         }
-        val watcher = object : TextWatcher {
-            override fun afterTextChanged(editable: Editable?) {
-                val enabled = editable != null && editable.isNotEmpty()
-                this@DialogAppEdit.x?.isEnabled = enabled
-                this@DialogAppEdit.x?.alpha = if (enabled) 1.0f else 0.6f
-            }
+    }
 
-            override fun beforeTextChanged(charSequence: CharSequence?, i: Int, i2: Int, i3: Int) {}
-            override fun onTextChanged(charSequence: CharSequence?, i: Int, i2: Int, i3: Int) {}
-        }
-        A?.addTextChangedListener(watcher)
-        z?.addTextChangedListener(watcher)
+    private fun bindConfirmButton() {
         x?.setOnClickListener {
             val listener = D
             if (listener != null) {
@@ -173,6 +186,5 @@ class DialogAppEdit(
             }
             AppExecutors.c().postDelayed({ dismiss() }, 400L)
         }
-        close.setOnClickListener { dismiss() }
     }
 }

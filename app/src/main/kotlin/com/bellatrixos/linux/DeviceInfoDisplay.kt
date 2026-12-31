@@ -81,13 +81,7 @@ internal fun DeviceInfo.displayObj(): Obj {
     val hdr = display?.hdrCapabilities
     val hdrTypes =
         hdr?.supportedHdrTypes?.map {
-            when (it) {
-                Display.HdrCapabilities.HDR_TYPE_DOLBY_VISION -> "Dolby Vision"
-                Display.HdrCapabilities.HDR_TYPE_HDR10 -> "HDR10"
-                Display.HdrCapabilities.HDR_TYPE_HLG -> "HLG"
-                Display.HdrCapabilities.HDR_TYPE_HDR10_PLUS -> "HDR10+"
-                else -> "HDR($it)"
-            }
+            hdrTypeName(it)
         }.orEmpty()
     val modes =
         display?.supportedModes?.map { m ->
@@ -100,13 +94,7 @@ internal fun DeviceInfo.displayObj(): Obj {
                 ),
             )
         }.orEmpty()
-    val rotationDeg =
-        when (display?.rotation) {
-            Surface.ROTATION_90 -> 90
-            Surface.ROTATION_180 -> 180
-            Surface.ROTATION_270 -> 270
-            else -> 0
-        }
+    val rotationDeg = rotationDegrees(display?.rotation)
     return Obj(
         mapOf(
             "widthPx" to num(real.widthPixels),
@@ -128,3 +116,21 @@ internal fun DeviceInfo.displayObj(): Obj {
         ),
     )
 }
+
+private fun rotationDegrees(rotation: Int?): Int {
+    return when (rotation) {
+            Surface.ROTATION_90 -> 90
+            Surface.ROTATION_180 -> 180
+            Surface.ROTATION_270 -> 270
+            else -> 0
+        }
+}
+
+private fun hdrTypeName(type: Int): String =
+    when (type) {
+        Display.HdrCapabilities.HDR_TYPE_DOLBY_VISION -> "Dolby Vision"
+        Display.HdrCapabilities.HDR_TYPE_HDR10 -> "HDR10"
+        Display.HdrCapabilities.HDR_TYPE_HLG -> "HLG"
+        Display.HdrCapabilities.HDR_TYPE_HDR10_PLUS -> "HDR10+"
+        else -> "HDR($type)"
+    }

@@ -202,28 +202,7 @@ internal fun VoiceSession.events(list: List<LinkEvent>) {
                     }
                 }
             }
-            is LinkEvent.Done -> {
-                // Not an answer to a prompt (Claude ends a failed --resume with an error result): nothing to say.
-                val prompted = turns > 0
-                turns = (turns - 1).coerceAtLeast(0)
-                doneAt = System.currentTimeMillis()
-                restarts = 0
-                val had = reply.isNotBlank() || keptEarly || transcript.lastOrNull()?.who == "image"
-                val said = reply
-                keptEarly = false
-                endReply()
-                saveSession()
-                if (prompted && e.error != null) {
-                    say(spoken(R.string.voice_say_failed))
-                    notice = failure(e.error, said).take(200).ifEmpty { str(R.string.voice_failed) }
-                } else if (prompted && !had && !e.cancelled) {
-                    notice = str(R.string.voice_nothing_to_say, name)
-                }
-                if (turns == 0) {
-                    settle()
-                    scheduleIdleStop()
-                }
-            }
+            is LinkEvent.Done -> finishTurn(e)
             is LinkEvent.Retrying -> notice = str(R.string.voice_retrying, e.error)
             // It can't take prompts (not signed in): stopped, so the next one starts it again rather than waiting forever.
             is LinkEvent.Failed -> {
@@ -232,6 +211,29 @@ internal fun VoiceSession.events(list: List<LinkEvent>) {
                 return
             }
         }
+    }
+}
+
+private fun VoiceSession.finishTurn(e: LinkEvent.Done) {
+    // Not an answer to a prompt (Claude ends a failed --resume with an error result): nothing to say.
+    val prompted = turns > 0
+    turns = (turns - 1).coerceAtLeast(0)
+    doneAt = System.currentTimeMillis()
+    restarts = 0
+    val had = reply.isNotBlank() || keptEarly || transcript.lastOrNull()?.who == "image"
+    val said = reply
+    keptEarly = false
+    endReply()
+    saveSession()
+    if (prompted && e.error != null) {
+        say(spoken(R.string.voice_say_failed))
+        notice = failure(e.error, said).take(200).ifEmpty { str(R.string.voice_failed) }
+    } else if (prompted && !had && !e.cancelled) {
+        notice = str(R.string.voice_nothing_to_say, name)
+    }
+    if (turns == 0) {
+        settle()
+        scheduleIdleStop()
     }
 }
 

@@ -166,30 +166,7 @@ internal fun MainActivity.setUpDesktop(bundle: Bundle?) {
     val i3 = 4
     // Full GPU acceleration and the highest common smooth rate: 90 Hz where the panel offers it,
     // otherwise the device's default. OWL's frame clock follows the display up to 90 fps.
-    window.setFlags(WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED, WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED)
-    window.attributes = window.attributes.apply { preferredRefreshRate = 90f }
-    // One runtime owns Linux for this process, for both the classic grid and the OWL layout.
-    (application as App).runtime.start()
-
-    s1 = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { _ ->
-        val ctx = this@setUpDesktop.W
-        if (ctx != null) {
-            try {
-                val cls = Class.forName("androidx.profileinstaller.b")
-                val m = cls.getMethod("b", Context::class.java, Int::class.javaPrimitiveType)
-                m.invoke(null, ctx, 10)
-            } catch (_: Throwable) {
-            }
-        }
-        AppExecutors.c().postDelayed({}, 880L)
-    }
-    k1 = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
-        val callback = WidgetManager.f4828a
-        callback?.a(result.resultCode)
-    }
-
-    this.W = this
-    Themes.f4891a = SharedPrefs.f4755a?.getString("system_primary_color", null)
+    enableHighRefreshRate()
     val i4 = SharedPrefs.f4755a?.getInt("system_display_orientation", 1) ?: 1
     if (i4 != 0) {
         when (i4) {
@@ -328,6 +305,71 @@ internal fun MainActivity.setUpDesktop(bundle: Bundle?) {
     val viewGroup2 = viewGroup.findViewById<ViewGroup>(R.id.window_main)
     this.g0 = viewGroup2
     this.h0 = viewGroup2.findViewById(R.id.apps_window)
+    bindDesktopViews()
+    val bottomSheetBehaviorX = BottomSheetBehavior.from(this.H0!!)
+    this.U0 = bottomSheetBehaviorX
+    bottomSheetBehaviorX.state = BottomSheetBehavior.STATE_HIDDEN
+    val mainActivity2 = this.W!!
+    if (TaskBarDB.f4804a == null) {
+        TaskBarDB.f4804a = mainActivity2.getSharedPreferences("TaskbarPrefs", 0)
+    }
+    val i8 = Build.VERSION.SDK_INT
+    if (i8 >= 26) {
+        this.i1 = AppInstallReceiver(MainActivityListeners(this))
+        val intentFilter = IntentFilter()
+        intentFilter.addAction("android.intent.action.PACKAGE_ADDED")
+        intentFilter.addAction("android.intent.action.PACKAGE_REMOVED")
+        intentFilter.addAction("android.intent.action.PACKAGE_REPLACED")
+        intentFilter.addDataScheme("package")
+        val receiver = this.i1
+        if (receiver != null) {
+            if (i8 >= 33) {
+                registerReceiver(receiver, intentFilter, 4)
+            } else {
+                @Suppress("UnspecifiedRegisterReceiverFlag")
+                registerReceiver(receiver, intentFilter)
+            }
+        }
+        this.h1 = true
+    }
+    try { AppExecutors.b().execute(DesktopSetupTask(this, i3)) } catch (_: Throwable) {}
+    this.f0?.viewTreeObserver?.addOnGlobalLayoutListener(AnonymousClass1(bundle))
+    wallpaperChanged =
+        registerNotExported(IntentFilter(Intent.ACTION_WALLPAPER_CHANGED)) {
+            (application as? App)?.runtime?.themes?.noteSystemWallpaperChanged()
+            applySystemWallpaper()
+        }
+    applySystemWallpaper()
+}
+
+private fun MainActivity.enableHighRefreshRate() {
+    window.setFlags(WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED, WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED)
+    window.attributes = window.attributes.apply { preferredRefreshRate = 90f }
+    // One runtime owns Linux for this process, for both the classic grid and the OWL layout.
+    (application as App).runtime.start()
+
+    s1 = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { _ ->
+        val ctx = this@enableHighRefreshRate.W
+        if (ctx != null) {
+            try {
+                val cls = Class.forName("androidx.profileinstaller.b")
+                val m = cls.getMethod("b", Context::class.java, Int::class.javaPrimitiveType)
+                m.invoke(null, ctx, 10)
+            } catch (_: Throwable) {
+            }
+        }
+        AppExecutors.c().postDelayed({}, 880L)
+    }
+    k1 = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        val callback = WidgetManager.f4828a
+        callback?.a(result.resultCode)
+    }
+
+    this.W = this
+    Themes.f4891a = SharedPrefs.f4755a?.getString("system_primary_color", null)
+}
+
+private fun MainActivity.bindDesktopViews() {
     this.l0 = this.f0?.findViewById(R.id.insetBgTop)
     this.m0 = this.f0?.findViewById(R.id.insetBgBottom)
     this.n0 = this.f0?.findViewById(R.id.insetBgLeft)
@@ -376,40 +418,6 @@ internal fun MainActivity.setUpDesktop(bundle: Bundle?) {
     // Declarative OWL skins live on the native views above, under one runtime. They do not replace home.
     OwlNativeSurfaces.attach(this)
     ViewCompat.setOnApplyWindowInsetsListener(this.f0!!, MainActivityListeners(this))
-    val bottomSheetBehaviorX = BottomSheetBehavior.from(this.H0!!)
-    this.U0 = bottomSheetBehaviorX
-    bottomSheetBehaviorX.state = BottomSheetBehavior.STATE_HIDDEN
-    val mainActivity2 = this.W!!
-    if (TaskBarDB.f4804a == null) {
-        TaskBarDB.f4804a = mainActivity2.getSharedPreferences("TaskbarPrefs", 0)
-    }
-    val i8 = Build.VERSION.SDK_INT
-    if (i8 >= 26) {
-        this.i1 = AppInstallReceiver(MainActivityListeners(this))
-        val intentFilter = IntentFilter()
-        intentFilter.addAction("android.intent.action.PACKAGE_ADDED")
-        intentFilter.addAction("android.intent.action.PACKAGE_REMOVED")
-        intentFilter.addAction("android.intent.action.PACKAGE_REPLACED")
-        intentFilter.addDataScheme("package")
-        val receiver = this.i1
-        if (receiver != null) {
-            if (i8 >= 33) {
-                registerReceiver(receiver, intentFilter, 4)
-            } else {
-                @Suppress("UnspecifiedRegisterReceiverFlag")
-                registerReceiver(receiver, intentFilter)
-            }
-        }
-        this.h1 = true
-    }
-    try { AppExecutors.b().execute(DesktopSetupTask(this, i3)) } catch (_: Throwable) {}
-    this.f0?.viewTreeObserver?.addOnGlobalLayoutListener(AnonymousClass1(bundle))
-    wallpaperChanged =
-        registerNotExported(IntentFilter(Intent.ACTION_WALLPAPER_CHANGED)) {
-            (application as? App)?.runtime?.themes?.noteSystemWallpaperChanged()
-            applySystemWallpaper()
-        }
-    applySystemWallpaper()
 }
 
 internal fun MainActivity.releaseDesktop() {
@@ -433,18 +441,7 @@ internal fun MainActivity.releaseDesktop() {
     if (bottomSheetBehavior != null && cb != null) {
         bottomSheetBehavior.removeBottomSheetCallback(cb)
     }
-    if (this.h1) {
-        try {
-            this.i1?.let { unregisterReceiver(it) }
-        } catch (_: Throwable) {
-        }
-        this.h1 = false
-    }
-    wallpaperChanged?.let { receiver -> runCatching { unregisterReceiver(receiver) } }
-    wallpaperChanged = null
-    if (UIContextMenu.f4743f != null) {
-        UIContextMenu.f4743f = null
-    }
+    unregisterDesktopReceivers()
     val popupWindow = UINotification.b
     if (popupWindow != null) {
         if (popupWindow.isShowing) {
@@ -478,6 +475,10 @@ internal fun MainActivity.releaseDesktop() {
         wallpaperVideoManager.f4844a.release()
         wallpaperVideoManager.b.release()
     }
+    cancelBackCallback()
+}
+
+private fun MainActivity.cancelBackCallback() {
     val onBackPressedCallback = this.j1
     if (onBackPressedCallback != null) {
         try {
@@ -491,6 +492,21 @@ internal fun MainActivity.releaseDesktop() {
             }
         } catch (_: Throwable) {
         }
+    }
+}
+
+private fun MainActivity.unregisterDesktopReceivers() {
+    if (this.h1) {
+        try {
+            this.i1?.let { unregisterReceiver(it) }
+        } catch (_: Throwable) {
+        }
+        this.h1 = false
+    }
+    wallpaperChanged?.let { receiver -> runCatching { unregisterReceiver(receiver) } }
+    wallpaperChanged = null
+    if (UIContextMenu.f4743f != null) {
+        UIContextMenu.f4743f = null
     }
 }
 

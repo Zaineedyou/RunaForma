@@ -462,6 +462,11 @@ class MainActivityListeners(@JvmField val u: MainActivity) :
             uIContextMenu.f(view)
         }
 
+        addAppMenuItems(arrayList, mainActivity2, taskBarAdapter, strC, zContainsKey)
+        showMenu()
+    }
+
+    private fun addAppMenuItems(arrayList: ArrayList<UIMenuItem>, mainActivity2: MainActivity, taskBarAdapter: TaskBarAdapter, strC: String, zContainsKey: Boolean) {
         if (strC != mainActivity2.packageName) {
             arrayList.add(
                 UIMenuItem(0, 0, R.drawable.menu_ic_blank_20_regular, mainActivity2.getString(R.string.context_menu_open))
@@ -514,7 +519,6 @@ class MainActivityListeners(@JvmField val u: MainActivity) :
                 )
             )
         }
-        showMenu()
     }
 
     override fun d(startMenuItem: StartMenuItem, i2: Int) {

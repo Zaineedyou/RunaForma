@@ -91,13 +91,7 @@ class Review(
         if (p.size == null && p.kind == OwlKind.Widget) warnings += "no size: set size: 3x2 so it's placed at the size you designed it for"
         // The store doesn't take these: what they run can change after review.
         val unquoted = p.commands.filter { UNQUOTED.containsMatchIn(it) }
-        for (c in unquoted) {
-            errors += "${c.removeSuffix(" built from widget values")} is put together from widget values that aren't quoted: " +
-                "write each one as ${'$'}{sh(value)}, outside any quotes, so it stays one word and can't run as code " +
-                "(run(\"notify-send ${'$'}{sh(title)}\"), not '${'$'}{title}' or \"${'$'}{sh(title)}\"). " +
-                "Other functions go inside it, ${'$'}{sh(upper(title))}, and a heredoc (<<) can't take values. " +
-                "See \"Values in commands\" in the widgets docs (docs/declarations.md)"
-        }
+        reportUnquoted(unquoted)
         warnings += risks(p.commands - unquoted.toSet())
         // A heavy shader hangs the GPU whenever its page shows. Code put together while the widget runs is counted by
         // the launcher before it draws it.
@@ -115,6 +109,16 @@ class Review(
             if (old != null && (old.commands != p.commands || old.requires != p.requires)) {
                 warnings += "the commands or packages changed since the last version: installed users will be asked again"
             }
+        }
+    }
+
+    private fun reportUnquoted(unquoted: Iterable<String>) {
+        for (c in unquoted) {
+            errors += "${c.removeSuffix(" built from widget values")} is put together from widget values that aren't quoted: " +
+                "write each one as ${'$'}{sh(value)}, outside any quotes, so it stays one word and can't run as code " +
+                "(run(\"notify-send ${'$'}{sh(title)}\"), not '${'$'}{title}' or \"${'$'}{sh(title)}\"). " +
+                "Other functions go inside it, ${'$'}{sh(upper(title))}, and a heredoc (<<) can't take values. " +
+                "See \"Values in commands\" in the widgets docs (docs/declarations.md)"
         }
     }
 

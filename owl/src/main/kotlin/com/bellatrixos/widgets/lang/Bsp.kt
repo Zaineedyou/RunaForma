@@ -75,16 +75,8 @@ class Bsp private constructor(
             val n = mesh.triangles
             if (n < 2 || n > MAX_BSP_TRIANGLES || isConvex(mesh)) return null
             val eps = 1e-4f * max(1f, mesh.radius)
-            val faces = ArrayList<Face>(n)
-            val pts = mesh.points
-            val tris = mesh.tris
+            val faces = facesOf(mesh, n)
             val uvs = mesh.uvs
-            for (t in 0 until n) {
-                if (mesh.faceNormals[3 * t] == 0f && mesh.faceNormals[3 * t + 1] == 0f && mesh.faceNormals[3 * t + 2] == 0f) continue
-                val p = FloatArray(9)
-                for (k in 0..2) System.arraycopy(pts, 3 * tris[3 * t + k], p, 3 * k, 3)
-                faces += Face(p, uvs?.copyOfRange(6 * t, 6 * t + 6), t)
-            }
             if (faces.size < 2) return null
             // Cutting can multiply the faces; past this the mesh is drawn as it was.
             val limit = minOf(MAX_MESH_TRIANGLES, max(4 * faces.size, faces.size + 2000))
@@ -144,6 +136,25 @@ class Bsp private constructor(
                 return null
             }
             // The cut mesh: three points of its own per face, so each face keeps its corners after a cut.
+            return assemble(mesh, out, planes, front, back, first, count)
+        }
+
+        private fun facesOf(mesh: Mesh, n: Int): ArrayList<Face> {
+            val faces = ArrayList<Face>(n)
+            val pts = mesh.points
+            val tris = mesh.tris
+            val uvs = mesh.uvs
+            for (t in 0 until n) {
+                if (mesh.faceNormals[3 * t] == 0f && mesh.faceNormals[3 * t + 1] == 0f && mesh.faceNormals[3 * t + 2] == 0f) continue
+                val p = FloatArray(9)
+                for (k in 0..2) System.arraycopy(pts, 3 * tris[3 * t + k], p, 3 * k, 3)
+                faces += Face(p, uvs?.copyOfRange(6 * t, 6 * t + 6), t)
+            }
+            return faces
+        }
+
+        private fun assemble(mesh: Mesh, out: ArrayList<Face>, planes: FloatArrayList, front: IntArrayList, back: IntArrayList, first: IntArrayList, count: IntArrayList): Bsp {
+            val uvs = mesh.uvs
             val points = FloatArray(9 * out.size)
             val ftris = IntArray(3 * out.size) { it }
             val fuv = if (uvs != null) FloatArray(6 * out.size) else null

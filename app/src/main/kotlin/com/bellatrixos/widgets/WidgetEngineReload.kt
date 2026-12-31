@@ -70,14 +70,7 @@ internal suspend fun WidgetEngine.reload(files: List<File>) {
         }
     // A new file that didn't compile was placed with no size: to go by; once it compiles, its page places it again, at its size.
     unsized.retainAll(parsed.mapTo(HashSet()) { it.file.name })
-    for (spec in parsed) {
-        val name = spec.file.name
-        if (spec.program == null) {
-            if (old[name] == null && Screen.entries.none { layout.cell(name, it) != null }) unsized += name
-        } else if (unsized.remove(name) && spec.size != null) {
-            for (screen in Screen.entries) layout.clearCell(name, screen)
-        }
-    }
+    clearBrokenWidgets(old, parsed)
     val changed = parsed.filter { old[it.file.name] !== it }.map { it.file.name }
     // A file's `page:` is where the tile starts; a page saved on the phone (or on the cover screen) wins.
     // Resolve it here, before sorting and before home wraps specs in tiles, so removal keeps the same object.
@@ -102,25 +95,7 @@ internal suspend fun WidgetEngine.reload(files: List<File>) {
         }
         prev?.stop()
         val name = spec.file.name
-        val inst =
-            WidgetInstance(
-                program,
-                services,
-                { message -> writeError(spec.file, message, append = true) },
-                File(stateDir, "$name.json"),
-                File(stateDir, "$name.secret"),
-                onScreen = { open ->
-                    when {
-                        program.kind == OwlKind.App -> if (!open) appCloses.tryEmit(name)
-                        program.kind == OwlKind.Panel -> if (!open) panelCloses.tryEmit(name)
-                        open -> openScreen = name
-                        openScreen == name -> openScreen = null
-                    }
-                },
-                linux = { linux },
-                // Surfaces are drawn over home whenever home shows, so their triggers and sounds count as foreground too.
-                foreground = { (shownApps[name] ?: 0) > 0 || openScreen == name || name in shownPanels || name in BAR_FILES },
-            )
+        val inst = createInstance(spec, program, name)
         prev?.let(inst::adopt)
         instances[spec.file.name] = inst
         // The spec as it is now, not as loaded: placing it again replaces it without a reload.
@@ -148,6 +123,38 @@ internal suspend fun WidgetEngine.reload(files: List<File>) {
     }
     // A guest shell call: after home has its widgets rather than before.
     checkDependencies(parsed)
+}
+
+private fun WidgetEngine.createInstance(spec: WidgetSpec, program: com.bellatrixos.widgets.lang.Program, name: String): WidgetInstance {
+    return WidgetInstance(
+        program,
+        services,
+        { message -> writeError(spec.file, message, append = true) },
+        File(stateDir, "$name.json"),
+        File(stateDir, "$name.secret"),
+        onScreen = { open ->
+            when {
+                program.kind == OwlKind.App -> if (!open) appCloses.tryEmit(name)
+                program.kind == OwlKind.Panel -> if (!open) panelCloses.tryEmit(name)
+                open -> openScreen = name
+                openScreen == name -> openScreen = null
+            }
+        },
+        linux = { linux },
+        // Surfaces are drawn over home whenever home shows, so their triggers and sounds count as foreground too.
+        foreground = { (shownApps[name] ?: 0) > 0 || openScreen == name || name in shownPanels || name in BAR_FILES },
+    )
+}
+
+private fun WidgetEngine.clearBrokenWidgets(old: Map<String, WidgetSpec>, parsed: List<WidgetSpec>) {
+    for (spec in parsed) {
+        val name = spec.file.name
+        if (spec.program == null) {
+            if (old[name] == null && Screen.entries.none { layout.cell(name, it) != null }) unsized += name
+        } else if (unsized.remove(name) && spec.size != null) {
+            for (screen in Screen.entries) layout.clearCell(name, screen)
+        }
+    }
 }
 
 /**

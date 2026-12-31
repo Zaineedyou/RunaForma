@@ -145,39 +145,7 @@ class GeckoTabView
 
         private fun attach(s: GeckoSession) {
             // Counts what the engine blocks, for "N trackers blocked".
-            s.contentBlockingDelegate =
-                object : ContentBlocking.Delegate {
-                    override fun onContentBlocked(
-                        session: GeckoSession,
-                        event: ContentBlocking.BlockEvent,
-                    ) {
-                        TrackerStats.add()
-                    }
-                }
-            s.progressDelegate =
-                object : GeckoSession.ProgressDelegate {
-                    override fun onPageStart(
-                        session: GeckoSession,
-                        url: String,
-                    ) {
-                        onPageStart?.invoke(url)
-                    }
-
-                    override fun onPageStop(
-                        session: GeckoSession,
-                        success: Boolean,
-                    ) {
-                        onPageStop?.invoke(success)
-                    }
-
-                    override fun onProgressChange(
-                        session: GeckoSession,
-                        progress: Int,
-                    ) {
-                        onProgress?.invoke(progress)
-                    }
-                }
-            s.navigationDelegate =
+            bindContentBlocking(s)
                 object : GeckoSession.NavigationDelegate {
                     override fun onLocationChange(
                         session: GeckoSession,
@@ -221,6 +189,46 @@ class GeckoTabView
                         return null
                     }
                 }
+            bindContentEvents(s)
+        }
+
+        private fun bindContentBlocking(s: GeckoSession) {
+            s.contentBlockingDelegate =
+                object : ContentBlocking.Delegate {
+                    override fun onContentBlocked(
+                        session: GeckoSession,
+                        event: ContentBlocking.BlockEvent,
+                    ) {
+                        TrackerStats.add()
+                    }
+                }
+            s.progressDelegate =
+                object : GeckoSession.ProgressDelegate {
+                    override fun onPageStart(
+                        session: GeckoSession,
+                        url: String,
+                    ) {
+                        onPageStart?.invoke(url)
+                    }
+
+                    override fun onPageStop(
+                        session: GeckoSession,
+                        success: Boolean,
+                    ) {
+                        onPageStop?.invoke(success)
+                    }
+
+                    override fun onProgressChange(
+                        session: GeckoSession,
+                        progress: Int,
+                    ) {
+                        onProgress?.invoke(progress)
+                    }
+                }
+            s.navigationDelegate =
+        }
+
+        private fun bindContentEvents(s: GeckoSession) {
             s.contentDelegate =
                 object : GeckoSession.ContentDelegate {
                     override fun onTitleChange(

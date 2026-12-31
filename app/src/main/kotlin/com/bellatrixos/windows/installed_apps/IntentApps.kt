@@ -50,14 +50,7 @@ object IntentApps {
         }
         val packageManager = context.packageManager
         try {
-            var webapkUrl: String? = null
-            if (str.startsWith("org.chromium.webapk.")) {
-                try {
-                    webapkUrl = packageManager.getApplicationInfo(str, 128).metaData
-                        ?.getString("org.chromium.webapk.shell_apk.startUrl")
-                } catch (ignored: Exception) {
-                }
-            }
+            val webapkUrl = webApkStartUrl(packageManager, str)
             if (webapkUrl != null) {
                 mainActivityIn.c0(str, webapkUrl)
                 return
@@ -87,18 +80,26 @@ object IntentApps {
                 launcher.startMainActivity(fallback.componentName, Process.myUserHandle(), null, null)
                 return
             }
-            UINotification.a(
-                context,
-                context.getString(R.string.not_found_app),
-                context.getString(R.string.st_menu_apps_title)
-            )
+            showAppNotFound(context)
         } catch (e: Exception) {
             Log.w(TAG, "cannot launch $str", e)
-            UINotification.a(
-                context,
-                context.getString(R.string.not_found_app),
-                context.getString(R.string.st_menu_apps_title),
-            )
+            showAppNotFound(context)
         }
+    }
+
+    private fun showAppNotFound(context: Context) {
+        UINotification.a(context, context.getString(R.string.not_found_app), context.getString(R.string.st_menu_apps_title))
+    }
+
+    private fun webApkStartUrl(packageManager: android.content.pm.PackageManager, str: String): String? {
+        var webapkUrl: String? = null
+        if (str.startsWith("org.chromium.webapk.")) {
+            try {
+                webapkUrl = packageManager.getApplicationInfo(str, 128).metaData
+                    ?.getString("org.chromium.webapk.shell_apk.startUrl")
+            } catch (ignored: Exception) {
+            }
+        }
+        return webapkUrl
     }
 }

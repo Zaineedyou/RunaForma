@@ -120,33 +120,7 @@ class UIMusic : UIFragment(), BackPressHandler {
     }
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
-        WindowSize.e(view, v0, P0, y0, A0, this)
-        E0 = resolveApp(P0, "UIMusic")
-        if (savedInstanceState != null) {
-            F0.visibility = View.GONE
-        }
-        if (savedInstanceState != null) {
-            W0 = savedInstanceState.getInt("playback_position", 0)
-            Y0 = savedInstanceState.getBoolean("was_playing", false)
-            T0 = savedInstanceState.getBoolean("looping", false)
-        }
-        AppExecutors.c().postDelayed(MusicLibraryTask(this, savedInstanceState, 0), 400L)
-
-        z0 = MediaPlayer()
-        z0.isLooping = T0
-        z0.setOnErrorListener { mp, _, _ ->
-            try {
-                if (K0 == null) {
-                    mp.reset()
-                } else {
-                    AppExecutors.c().post(MusicDialogTask(0, this))
-                    mp.reset()
-                }
-                true
-            } catch (_: Exception) {
-                true
-            }
-        }
+        setUpMusicWindow(view, savedInstanceState)
         z0.setOnPreparedListener { mp ->
             if (W0 > 0) mp.seekTo(W0)
             if (Y0 && !fragmentPaused) {
@@ -201,6 +175,40 @@ class UIMusic : UIFragment(), BackPressHandler {
             t0()
         }
 
+        bindWindowControls(view)
+    }
+
+    private fun setUpMusicWindow(view: View, savedInstanceState: Bundle?) {
+        WindowSize.e(view, v0, P0, y0, A0, this)
+        E0 = resolveApp(P0, "UIMusic")
+        if (savedInstanceState != null) {
+            F0.visibility = View.GONE
+        }
+        if (savedInstanceState != null) {
+            W0 = savedInstanceState.getInt("playback_position", 0)
+            Y0 = savedInstanceState.getBoolean("was_playing", false)
+            T0 = savedInstanceState.getBoolean("looping", false)
+        }
+        AppExecutors.c().postDelayed(MusicLibraryTask(this, savedInstanceState, 0), 400L)
+
+        z0 = MediaPlayer()
+        z0.isLooping = T0
+        z0.setOnErrorListener { mp, _, _ ->
+            try {
+                if (K0 == null) {
+                    mp.reset()
+                } else {
+                    AppExecutors.c().post(MusicDialogTask(0, this))
+                    mp.reset()
+                }
+                true
+            } catch (_: Exception) {
+                true
+            }
+        }
+    }
+
+    private fun bindWindowControls(view: View) {
         P0.f4870e = MusicWindowFocus(this, view)
         y0.setResizeBtnListener(MusicControlClick(this, 6))
         y0.setCloseBtnListener(MusicControlClick(this, 0))

@@ -222,6 +222,10 @@ class UINotepad : UIFragment(), BackPressHandler {
         }
 
         // Java: switch case 2 - resize button.
+        bindTitleBarButtons(view)
+    }
+
+    private fun bindTitleBarButtons(view: View) {
         x0.setResizeBtnListener { WindowSize.c(F0) }
 
         // Java: switch case 3 - close button.

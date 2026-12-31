@@ -176,39 +176,53 @@ internal suspend fun WidgetInstance.listen(
                         }
                     }
                     try {
-                        services.webSocket(
-                            url.toString(),
-                            headers,
-                            pin,
-                            opened = { send ->
-                                // A connection that opened just as the page left is already closing.
-                                if (job?.isActive != false) {
-                                    senders[slot] = send
-                                    messages.put(null, 0)
-                                }
-                            },
-                            onText = { text -> messages.put(if (g.json) Json.parseOrText(text) else Str(text), text.length) },
-                            onBinary = { if (binary.compareAndSet(false, true)) messages.put(null, 0) },
-                        )
+                        openSocket(slot, g, url.toString(), headers, pin, job, messages, binary)
                     } finally {
                         // What came before it ended is still taken in.
                         messages.close()
                     }
                 }
             } catch (e: java.io.IOException) {
-                err = e.message ?: e.toString()
-                if (!g.status) report("${g.name}: $err")
-            } finally {
+                err = describeFailure(e, g)
                 senders.remove(slot)
                 // Closed as the page left too, so `when x.open` greets the next connection.
                 status(false, err)
             }
             // A connection that held for a while starts the waits over; one that keeps failing waits up to a minute.
-            if (System.currentTimeMillis() - began > WS_STEADY_MS) wait = WS_RETRY_MS
-            delay(wait)
-            wait = (wait * 2).coerceAtMost(WS_MAX_RETRY_MS)
+            wait = pauseBeforeRetry(began, wait)
         }
     }
+}
+
+private fun WidgetInstance.describeFailure(e: Throwable, g: Global.Source): String {
+    val err = e.message ?: e.toString()
+    if (!g.status) report("${g.name}: $err")
+                } finally {
+    return err
+}
+
+/** Waits before reconnecting and returns the next, doubled delay; a steady connection resets it. */
+private suspend fun pauseBeforeRetry(began: Long, previous: Long): Long {
+    val wait = if (System.currentTimeMillis() - began > WS_STEADY_MS) WS_RETRY_MS else previous
+    delay(wait)
+    return (wait * 2).coerceAtMost(WS_MAX_RETRY_MS)
+}
+
+private suspend fun WidgetInstance.openSocket(slot: Int, g: Global.Source, url: String, headers: Map<String, String>, pin: String?, job: kotlinx.coroutines.Job?, messages: WsInbox<Value?>, binary: java.util.concurrent.atomic.AtomicBoolean) {
+    services.webSocket(
+        url,
+        headers,
+        pin,
+        opened = { send ->
+            // A connection that opened just as the page left is already closing.
+            if (job?.isActive != false) {
+                senders[slot] = send
+                messages.put(null, 0)
+            }
+        },
+        onText = { text -> messages.put(if (g.json) Json.parseOrText(text) else Str(text), text.length) },
+        onBinary = { if (binary.compareAndSet(false, true)) messages.put(null, 0) },
+    )
 }
 
 /**

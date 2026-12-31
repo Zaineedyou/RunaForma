@@ -125,7 +125,7 @@ internal class Previews(
             // Private (no flags): only this app draws on it, and it needs no permission.
             val created = dm.createVirtualDisplay("bellatrix-preview", widthPx, heightPx, dpi, reader.surface, 0) ?: return false
             display = created
-            presentation =
+            presentation = present(created.display, owner, content)
                 Presentation(context, created.display).apply {
                     window?.setBackgroundDrawable(ColorDrawable(android.graphics.Color.TRANSPARENT))
                     val view =
@@ -145,21 +145,7 @@ internal class Previews(
             val image = latest ?: return false
             val bitmap = image.toBitmap(widthPx, heightPx)
             // Encoding a screen's worth of PNG took the main thread for a frame or more.
-            return withContext(Dispatchers.IO) {
-                out.parentFile?.mkdirs()
-                val tmp = File(out.path + ".tmp")
-                val committed =
-                    try {
-                        tmp.outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
-                        tmp.renameTo(out)
-                    } catch (e: Exception) {
-                        bitmap.recycle()
-                        throw e
-                    }
-                // A failed rename isn't a preview; don't report success with a stale or absent file.
-                if (committed) bitmap.recycle() else Log.w("widgets", "couldn't write preview ${out.name}")
-                committed
-            }
+            return savePng(bitmap, out)
         } catch (e: Exception) {
             Log.w("widgets", "preview of ${spec.file.name} failed", e)
             return false
@@ -172,6 +158,27 @@ internal class Previews(
             latest?.close()
             reader.close()
         }
+    }
+
+    private suspend fun savePng(bitmap: Bitmap, out: File): Boolean {
+        return withContext(Dispatchers.IO) {
+            out.parentFile?.mkdirs()
+            val tmp = File(out.path + ".tmp")
+            val committed =
+                try {
+                    tmp.outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+                    tmp.renameTo(out)
+                } catch (e: Exception) {
+                    bitmap.recycle()
+                    throw e
+                }
+            // A failed rename isn't a preview; don't report success with a stale or absent file.
+            if (committed) bitmap.recycle() else Log.w("widgets", "couldn't write preview ${out.name}")
+            committed
+        }
+    }
+
+    private fun present(display: android.view.Display, owner: Owner, content: @Composable () -> Unit): Presentation {
     }
 
     private fun Image.toBitmap(

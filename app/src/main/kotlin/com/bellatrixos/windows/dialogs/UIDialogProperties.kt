@@ -75,6 +75,10 @@ class UIDialogProperties(context: Context, @JvmField val x: File) :
         val metrics = context.resources.displayMetrics
         v = -metrics.heightPixels / 2
         w = metrics.heightPixels / 2
+        enableTitleBarDrag(titleBar, window, params)
+    }
+
+    private fun enableTitleBarDrag(titleBar: LinearLayout, window: android.view.Window, params: android.view.WindowManager.LayoutParams) {
         var startX = 0.0f
         var startY = 0.0f
         var touchX = 0.0f

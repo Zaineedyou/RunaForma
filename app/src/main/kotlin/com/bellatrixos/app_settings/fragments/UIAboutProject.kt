@@ -101,6 +101,13 @@ class UIAboutProject : Fragment() {
         head.addView(avatar)
         head.addView(label)
         row.addView(head)
+        if (socials.isNotEmpty()) addSocialIcons(row, socials, dp)
+        profileUrl?.let { url -> row.setOnClickListener { context.openUrl(url) } }
+        list.addView(row)
+    }
+
+    private fun addSocialIcons(row: LinearLayout, socials: List<Pair<Int, String>>, dp: (Int) -> Int) {
+        val context = requireContext()
         if (socials.isNotEmpty()) {
             val icons = LinearLayout(context).apply {
                 orientation = LinearLayout.HORIZONTAL
@@ -124,8 +131,6 @@ class UIAboutProject : Fragment() {
             }
             row.addView(icons)
         }
-        profileUrl?.let { url -> row.setOnClickListener { context.openUrl(url) } }
-        list.addView(row)
     }
 
     private fun loadContributors(view: View) {

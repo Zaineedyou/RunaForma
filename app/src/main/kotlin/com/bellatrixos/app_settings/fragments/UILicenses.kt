@@ -222,6 +222,11 @@ class UILicenses : Fragment() {
         body.addView(gplText)
         card.v.addView(body)
 
+        loadLicenseTexts(component, licenseText, gplText)
+        return card
+    }
+
+    private fun loadLicenseTexts(component: Component, licenseText: TextView, gplText: TextView) {
         viewLifecycleOwner.lifecycleScope.launch {
             val texts =
                 withContext(Dispatchers.IO) {
@@ -245,7 +250,6 @@ class UILicenses : Fragment() {
             gplText.text = texts.second
             gplText.visibility = if (texts.second == null) View.GONE else View.VISIBLE
         }
-        return card
     }
 
     private fun linkCard(

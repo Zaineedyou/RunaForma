@@ -386,14 +386,7 @@ class Compiler private constructor(
                 (globals.firstOrNull { it is Global.Asset && it.name == n.name } as? Global.Asset)?.bytes
                     ?: fail("icon names an asset: asset logo = base64\"...\" and icon: logo", n.pos)
             }
-        val icon =
-            iconProp?.takeIf { iconImage == null }?.let { p ->
-                val svg = ((p.value as? Expr.Lit)?.value as? Str)?.v?.trim()
-                    ?: fail("icon is an SVG in a string (icon: \"\"\"<svg ...>...</svg>\"\"\") or an asset's name (icon: logo)", p.pos)
-                if (!svg.startsWith("<svg") || !svg.endsWith("</svg>")) fail("icon should be one <svg>...</svg> element", p.pos)
-                if (svg.length > MAX_ICON_CHARS) fail("icon is over ${MAX_ICON_CHARS / 1024} KB; keep it a simple shape, or use a PNG asset", p.pos)
-                svg
-            }
+        val icon = iconProp?.takeIf { iconImage == null }?.let { svgIconOf(it) }
         body.handlers.firstOrNull { it.name != "onBack" }?.let { fail("handlers go on the nodes inside an app; only onBack goes at its top", it.pos) }
         // Back goes up a level inside the app while `back` is true, and closes it otherwise.
         val backProp = body.props.firstOrNull { it.name == "back" }
@@ -442,6 +435,14 @@ class Compiler private constructor(
             icon = icon,
             iconImage = iconImage,
         )
+    }
+
+    private fun Compiler.svgIconOf(p: Prop): String {
+            val svg = ((p.value as? Expr.Lit)?.value as? Str)?.v?.trim()
+                ?: fail("icon is an SVG in a string (icon: \"\"\"<svg ...>...</svg>\"\"\") or an asset's name (icon: logo)", p.pos)
+            if (!svg.startsWith("<svg") || !svg.endsWith("</svg>")) fail("icon should be one <svg>...</svg> element", p.pos)
+            if (svg.length > MAX_ICON_CHARS) fail("icon is over ${MAX_ICON_CHARS / 1024} KB; keep it a simple shape, or use a PNG asset", p.pos)
+            return svg
     }
 
     /**

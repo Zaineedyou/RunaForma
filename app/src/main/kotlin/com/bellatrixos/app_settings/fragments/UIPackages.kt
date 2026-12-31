@@ -176,6 +176,14 @@ class UIPackages : Fragment() {
             button.setOnCardClickListener { action.click() }
             body.addView(button)
         }
+        addLogLines(body, state)
+        card.v.addView(body)
+        card.isEnabled = state !is JobState.Working
+        return card
+    }
+
+    private fun addLogLines(body: LinearLayout, state: JobState) {
+        val context = requireContext()
         val lines =
             when (state) {
                 is JobState.Working -> state.log
@@ -193,9 +201,6 @@ class UIPackages : Fragment() {
                 },
             )
         }
-        card.v.addView(body)
-        card.isEnabled = state !is JobState.Working
-        return card
     }
 
     private class Action(

@@ -284,6 +284,27 @@ object WindowSize {
         params.width = width
         params.height = height
         view.layoutParams = params
+        placeWindow(view, window, width, height)
+        // Gaps nudge the view without rewriting the remembered position, so a resize can't stack them up.
+        if (gap > 0) {
+            view.x += gap
+            view.y += gap
+        }
+        // The remembered position may be from the other orientation: keep the window inside the layer.
+        if (f4871a > 0 && b > 0) {
+            val w = if (width > 0) width else f4871a
+            val h = if (height > 0) height else b
+            view.x = view.x.coerceIn(0f, max(0, f4871a - w).toFloat())
+            view.y = view.y.coerceIn(0f, max(0, b - h).toFloat())
+        }
+        if (layout != null) {
+            layout.y = view.x
+            layout.z = view.y
+            layout.invalidate()
+        }
+    }
+
+    private fun placeWindow(view: View, window: Window, width: Int, height: Int) {
         if (window.b == -1.0f) {
             val left = (f4871a - width) / 2.0f - 0.02f * f4871a
             val top = (b - height) / 2.0f - 0.05f * b
@@ -311,23 +332,6 @@ object WindowSize {
         } else {
             view.x = window.f4868a
             view.y = window.b
-        }
-        // Gaps nudge the view without rewriting the remembered position, so a resize can't stack them up.
-        if (gap > 0) {
-            view.x += gap
-            view.y += gap
-        }
-        // The remembered position may be from the other orientation: keep the window inside the layer.
-        if (f4871a > 0 && b > 0) {
-            val w = if (width > 0) width else f4871a
-            val h = if (height > 0) height else b
-            view.x = view.x.coerceIn(0f, max(0, f4871a - w).toFloat())
-            view.y = view.y.coerceIn(0f, max(0, b - h).toFloat())
-        }
-        if (layout != null) {
-            layout.y = view.x
-            layout.z = view.y
-            layout.invalidate()
         }
     }
 
