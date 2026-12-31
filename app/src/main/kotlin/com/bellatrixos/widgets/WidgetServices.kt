@@ -219,28 +219,8 @@ class WidgetServices(
         onLine: (String) -> Unit,
     ) = streams.collect(command, onLine)
 
-    override fun android(name: String): Value =
-        when (name) {
-            "battery" -> battery(context)
-            "power" -> power()
-            "device" -> device()
-            "system" -> system()
-            "network" -> network()
-            "media" -> media.value()
-            "notifications" -> notifications.value()
-            "volume" -> volume.value()
-            "alarm" -> alarm.value()
-            "audio" -> audio.value()
-            "modes" -> modes.value()
-            "sim" -> sim.value()
-            "airpods" -> airpods.value()
-            "apps" -> apps()
-            "agents" -> agents()
-            "recent" -> recent()
-            "drawer" -> drawer()
-            "modifiers" -> modifiers()
-            else -> throw WidgetError("unknown android source $name")
-        }
+    override fun android(name: String): Value = androidImpl(name)
+
 
     /** One flow per source, however many widgets read it: each built its own, so the drawer's list was made once for each. */
     internal val shared = HashMap<String, Flow<Value>?>()
@@ -266,22 +246,11 @@ class WidgetServices(
      * An app's icon as the drawer shows it (its silhouette with monochrome icons), badge included. By package, the launcher's
      * own profile first; `pkg@work` and `pkg@clone` ask for the copy in a work profile or a clone profile, and nothing else.
      */
-    override fun appIcon(pkg: String): ImageBitmap? {
-        val apps = runtime.androidApps
-        val copies = appsByPackage[pkg.substringBefore('@')] ?: return null
-        val app =
-            when (pkg.substringAfter('@', "")) {
-                "work" -> copies.firstOrNull { it.work }
-                "clone" -> copies.firstOrNull { it.clone }
-                "" -> copies.firstOrNull { it.profile == null } ?: copies.first()
-                else -> null
-            } ?: return null
-        val key = androidAppKey(app.component, app.profile)
-        return if (LauncherStyle.monochromeIcons) apps.masks[key] else apps.icons[key]
-    }
+    override fun appIcon(pkg: String): ImageBitmap? = appIconImpl(pkg)
 
-    override fun launcherIcon(key: String) =
-        offered[key]?.let { (_, s) -> if (LauncherStyle.monochromeIcons) s.mask else s.icon } ?: appIconOf(runtime, key, LauncherStyle.monochromeIcons)
+    override fun launcherIcon(key: String) = launcherIconImpl(key)
+
+
 
     /**
      * Shortcuts handed out by shortcuts(...), by the key they got ("x:3"): open(...), appAction("pin", ...) and
@@ -293,24 +262,8 @@ class WidgetServices(
     override fun shortcuts(
         key: String,
         done: (Value) -> Unit,
-    ) {
-        val app = (hitOf(key) as? AppHit.Android)?.app
-        val menu = app?.let { appHandlers?.shortcuts?.invoke(it) } ?: return done(Lst(emptyList()))
-        scope.launch {
-            val list = withContext(Dispatchers.IO) { runCatching { menu.load() }.getOrDefault(emptyList()) }
-            // Only the latest few menus' keys stay: a key from a menu long closed opens nothing.
-            if (offered.size > MAX_OFFERED) offered.clear()
-            done(
-                Lst(
-                    list.map { s ->
-                        val k = "x:" + offeredCount++
-                        offered[k] = menu to s
-                        Obj(mapOf("key" to Str(k), "name" to Str(s.label), "icon" to Str("icon:$k")))
-                    },
-                ),
-            )
-        }
-    }
+    ) = shortcutsImpl(key, done)
+
 
     override fun terminal(
         command: String?,
@@ -348,76 +301,8 @@ class WidgetServices(
         name: String,
         args: List<Value>,
         done: () -> Unit,
-    ) {
-        // A value still loading (…) would otherwise open, copy or run the text "null".
-        if (args.firstOrNull() == Null) return
-        val arg = args.firstOrNull()?.toString().orEmpty()
-        if (name == "run") return run(arg) { done() }
-        // Keys go out as they're pressed, many a second while one repeats: nothing to refresh after them.
-        when (name) {
-            "pressKey" -> return KeyNames.combo(arg)?.let { runtime.keyboard.flush(); runtime.keyboard.press(it) } ?: Unit
-            "typeText" -> return runtime.keyboard.run { flush(); type(arg) }
-            "latch" -> return runtime.keyboard.latch(arg, args.getOrNull(1).textOrNull())
-            "pickImages" -> return runtime.keyboard.pickImages()
-            // Nothing to refresh: the source follows the grant itself.
-            "location" -> return runtime.location.request()
-            "calendar" ->
-                return when {
-                    arg == "request" -> runtime.calendar.request()
-                    // An event still loading (…) would open today instead.
-                    args.getOrNull(1) == Null -> Unit
-                    else -> runtime.calendar.open(args.getOrNull(1))
-                }
-        }
-        when (name) {
-            // Named after the command (btop, dua, ...) unless the widget passes a name.
-            "terminal" -> runtime.terminal("$arg; exec bash", args.getOrNull(1)?.toString() ?: arg.substringBefore(' '))
-            "app" -> runtime.launch(arg)
-            // Any scheme an app handles: tel:, geo:, mailto:, ... One nothing handles mustn't crash the launcher.
-            "url" -> if (!context.openUrl(arg)) Toast.makeText(context, context.getString(R.string.widgets_no_app_opens, arg), Toast.LENGTH_SHORT).show()
-            "launcher" -> launcherAction?.invoke(arg)
-            "media" -> media.control(arg, args.getOrNull(1))
-            "volume" -> volume.control(args[0], args.getOrNull(1).textOrNull())
-            "notification" -> notifications.control(arg, args.getOrNull(1).textOrNull(), args.getOrNull(2))
-            "settings" -> panels.open(arg, media.playingPackage())
-            "androidApp" -> openAndroidApp(arg)
-            "copy" -> copy(arg)
-            "notify" -> notify(arg, args.getOrNull(1).textOrNull())
-            "torch" -> modes.torch(args[0])
-            "audio" -> audio.control(arg)
-            "airpods" -> airpods.control(arg, args.getOrNull(1))
-            // Notification access lets the launcher switch it; without it, the setting that grants it. Granted but not
-            // bound yet: Android's own DND setting this time, while the listener binds again for the next tap.
-            "dnd" ->
-                when {
-                    !media.granted -> media.openAccessSettings()
-                    !modes.dnd(args[0]) { panels.open("dnd") } -> {
-                        media.reconnect()
-                        panels.open("dnd")
-                    }
-                }
-            "share" -> share(arg)
-            // Android's own touch feedback effects, so the user's setting still decides; a word from a value it doesn't
-            // know is medium, as haptic() was before it took one.
-            "haptic" ->
-                view?.performHapticFeedback(
-                    when (args.firstOrNull().textOrNull()) {
-                        "light" -> HapticFeedbackConstants.CLOCK_TICK
-                        "strong" -> HapticFeedbackConstants.LONG_PRESS
-                        else -> HapticFeedbackConstants.VIRTUAL_KEY
-                    },
-                )
-            "open" -> openApp(arg)
-            "ask" -> ask(arg, args.getOrNull(1).textOrNull())
-            "appAction" -> args.getOrNull(1).textOrNull()?.let { appAction(arg, it) }
-            "workApps" -> workApps(arg)
-        }
-        // Anything the action changed should show up without waiting for the next interval.
-        scope.launch {
-            delay(500)
-            done()
-        }
-    }
+    ) = actImpl(name, args, done)
+
 
     override fun run(
         command: String,
@@ -434,61 +319,7 @@ class WidgetServices(
         body: ByteArray?,
         method: String,
         pin: String?,
-    ): ShellResult =
-        withContext(Dispatchers.IO) {
-            if (!url.startsWith("https://") && !url.startsWith("http://")) return@withContext ShellResult("", "not an http(s) URL: $url", -1)
-            val pinned =
-                pin?.let {
-                    if (!url.startsWith("https://")) return@withContext ShellResult("", "pin: needs an https:// URL: $url", -1)
-                    Pins.normalize(it) ?: return@withContext ShellResult("", "pin: isn't a SHA-256 (64 hex digits): $it", -1)
-                }
-            try {
-                var target = URL(url)
-                var sendMethod = if (body != null) method else "GET"
-                var sendBody = body
-                // Followed here rather than by HttpURLConnection, which would take the widget's headers (an API key, a
-                // secret) along to whatever server a redirect names: they go only to the server the widget wrote out.
-                repeat(MAX_REDIRECTS + 1) {
-                    val connection = openHttp(target.toString(), timeoutSeconds * 1000, timeoutSeconds * 1000)
-                    try {
-                        connection.instanceFollowRedirects = false
-                        if (pinned != null) (connection as HttpsURLConnection).pin(pinned)
-                        connection.setRequestProperty("User-Agent", "omarchy-widgets")
-                        if (origin(target) == origin(URL(url))) headers.forEach { (k, v) -> connection.setRequestProperty(k, v) }
-                        connection.requestMethod = sendMethod
-                        // A DELETE usually has no body, and some servers refuse one.
-                        if (sendBody != null && (sendMethod != "DELETE" || sendBody.isNotEmpty())) {
-                            connection.doOutput = true
-                            connection.setFixedLengthStreamingMode(sendBody.size)
-                            connection.outputStream.use { it.write(sendBody) }
-                        }
-                        val code = connection.responseCode
-                        val location = connection.getHeaderField("Location")
-                        if (code in REDIRECTS && location != null) {
-                            // The pin is for this one server; wherever else it points isn't known to be it.
-                            if (pinned != null) return@withContext ShellResult("", "a pinned request was redirected (to $location), not followed", -1)
-                            val next = redirect(code, target, URL(target, location), sendMethod, sendBody)
-                            target = next.url
-                            sendMethod = next.method
-                            sendBody = next.body
-                            return@repeat
-                        }
-                        val stream = if (code >= 400) connection.errorStream else connection.inputStream
-                        // Widgets show a few values; a runaway response mustn't fill memory. One cut short would read as
-                        // what the server said, or as broken JSON taken for text: it fails instead.
-                        val bytes = stream?.use { it.readUpTo(MAX_HTTP_BYTES + 1) } ?: ByteArray(0)
-                        if (bytes.size > MAX_HTTP_BYTES) return@withContext ShellResult("", HTTP_TOO_BIG, -1)
-                        val text = String(bytes, Charsets.UTF_8)
-                        return@withContext if (code in 200..299) ShellResult(text.trimEnd(), "", code) else ShellResult(text.trimEnd(), connection.responseMessage.orEmpty(), code)
-                    } finally {
-                        connection.disconnect()
-                    }
-                }
-                ShellResult("", "too many redirects", -1)
-            } catch (e: IOException) {
-                ShellResult("", listOfNotNull(e.message ?: e.toString(), LocalNetwork.hint(context, url)).joinToString("; "), -1)
-            }
-        }
+    ): ShellResult = httpImpl(url, headers, timeoutSeconds, body, method, pin)
 
     override suspend fun webSocket(
         url: String,
@@ -497,21 +328,9 @@ class WidgetServices(
         opened: ((String) -> Boolean) -> Unit,
         onText: (String) -> Unit,
         onBinary: () -> Unit,
-    ) {
-        val pinned = pin?.let { Pins.normalize(it) ?: throw IOException("pin: isn't a SHA-256 (64 hex digits): $it") }
-        // Each holds a thread and a connection the whole time its page shows.
-        if (webSockets.incrementAndGet() > MAX_WEBSOCKETS) {
-            webSockets.decrementAndGet()
-            throw IOException("over $MAX_WEBSOCKETS WebSockets are open at once on the pages around this one")
-        }
-        try {
-            connectWebSocket(url, headers, pinned, opened, onText, onBinary)
-        } catch (e: IOException) {
-            throw withContext(Dispatchers.IO) { LocalNetwork.hint(context, url) }?.let { IOException("${e.message}; $it", e) } ?: e
-        } finally {
-            webSockets.decrementAndGet()
-        }
-    }
+    ) = webSocketImpl(url, headers, pin, opened, onText, onBinary)
+
+
 
     /** WebSocket connections open now, all widgets together. */
     internal val webSockets = AtomicInteger()
@@ -529,30 +348,8 @@ class WidgetServices(
     /** When a URL last failed, in elapsed milliseconds, so a widget offline doesn't ask again on every update. */
     internal val fileFailed = ConcurrentHashMap<String, Long>()
 
-    override suspend fun remoteFile(url: String): File? {
-        if (!url.startsWith("https://")) return null
-        return fileLocks.getOrPut(url) { Mutex() }.withLock {
-            withContext(Dispatchers.IO) {
-                val file = File(fileCache, sha256Hex(url.toByteArray()))
-                val kept = file.takeIf { it.isFile }
-                if (kept != null && System.currentTimeMillis() - kept.lastModified() < FILE_FRESH_MS) return@withContext kept
-                val failed = fileFailed[url]
-                if (failed != null && SystemClock.elapsedRealtime() - failed < FILE_RETRY_MS) return@withContext kept
-                val bytes = runCatching { download(url) }.getOrNull()
-                if (bytes == null) {
-                    fileFailed[url] = SystemClock.elapsedRealtime()
-                    // An old copy beats none: it rarely changed, and the phone may be offline.
-                    return@withContext kept
-                }
-                fileFailed.remove(url)
-                runCatching {
-                    writeAtomically(file, bytes)
-                    pruneFiles()
-                    file
-                }.getOrNull()
-            }
-        }
-    }
+    override suspend fun remoteFile(url: String): File? = remoteFileImpl(url)
+
 
     /** What each widget is playing; main thread only. */
     internal val players = HashMap<Any, MediaPlayer>()
@@ -570,88 +367,7 @@ class WidgetServices(
         file: File?,
         bytes: ByteArray?,
         failed: (String) -> Unit,
-    ) {
-        scope.launch(Dispatchers.Main) {
-            val audio = context.getSystemService(AudioManager::class.java)
-            fun release(p: MediaPlayer) {
-                if (players[owner] === p) players.remove(owner)
-                p.release()
-                if (players.isEmpty()) audio.abandonAudioFocusRequest(soundFocus)
-            }
-            players[owner]?.let(::release)
-            if (file == null && bytes == null) return@launch
-            val p = MediaPlayer()
-            try {
-                p.setAudioAttributes(soundAttributes)
-                if (file != null) p.setDataSource(file.path) else p.setDataSource(BytesSource(bytes!!))
-                p.setOnPreparedListener {
-                    if (players[owner] !== it) return@setOnPreparedListener
-                    audio.requestAudioFocus(soundFocus)
-                    it.start()
-                }
-                p.setOnCompletionListener(::release)
-                p.setOnErrorListener { mp, what, _ ->
-                    failed("not a sound Android can play (error $what)")
-                    release(mp)
-                    true
-                }
-                players[owner] = p
-                p.prepareAsync()
-            } catch (e: Exception) {
-                failed(e.message ?: e.toString())
-                release(p)
-            }
-        }
-    }
+    ) = soundImpl(owner, file, bytes, failed)
 
-}
 
-/** A widget's request after a redirect. */
-internal class Redirect(
-    val url: URL,
-    val method: String,
-    val body: ByteArray?,
-)
-
-/** A URL's scheme, host and port: a redirect that keeps them keeps the widget's headers. */
-internal fun origin(u: URL) = Triple(u.protocol, u.host.lowercase(), if (u.port == -1) u.defaultPort else u.port)
-
-/**
- * The request a redirect [code] from [from] to [to] asks for, as browsers make it: 303 asks for a GET, as 301 and 302
- * do for a POST; the others send the same again. Throws when it isn't followed: from https down to http, or a body
- * (which may hold a secret, bound to the server the widget wrote out) to another server.
- */
-internal fun redirect(
-    code: Int,
-    from: URL,
-    to: URL,
-    method: String,
-    body: ByteArray?,
-): Redirect {
-    if (to.protocol != "https" && to.protocol != "http") throw IOException("redirected to a URL that isn't http(s), not followed")
-    if (from.protocol == "https" && to.protocol == "http") throw IOException("redirected from https to http (${to.host}), not followed")
-    if (code == 303 || (code == 301 || code == 302) && method == "POST") return Redirect(to, "GET", null)
-    if (body != null && body.isNotEmpty() && origin(to) != origin(from)) throw IOException("redirected to another server (${to.host}), which would get the request's body: not followed")
-    return Redirect(to, method, body)
-}
-
-/** An embedded sound, `asset x = base64"..."`, for MediaPlayer. */
-internal class BytesSource(
-    internal val bytes: ByteArray,
-) : MediaDataSource() {
-    override fun getSize() = bytes.size.toLong()
-
-    override fun readAt(
-        position: Long,
-        buffer: ByteArray,
-        offset: Int,
-        size: Int,
-    ): Int {
-        if (position >= bytes.size) return -1
-        val n = minOf(size, bytes.size - position.toInt())
-        System.arraycopy(bytes, position.toInt(), buffer, offset, n)
-        return n
-    }
-
-    override fun close() {}
 }

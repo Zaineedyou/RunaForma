@@ -293,3 +293,165 @@ internal fun WidgetServices.notify(
         Log.w("widgets", "notify: notifications are off for the launcher")
     }
 }
+
+internal suspend fun WidgetServices.httpImpl(
+    url: String,
+    headers: Map<String, String>,
+    timeoutSeconds: Int,
+    body: ByteArray?,
+    method: String,
+    pin: String?,
+): ShellResult =
+    withContext(Dispatchers.IO) {
+        if (!url.startsWith("https://") && !url.startsWith("http://")) return@withContext ShellResult("", "not an http(s) URL: $url", -1)
+        val pinned =
+            pin?.let {
+                if (!url.startsWith("https://")) return@withContext ShellResult("", "pin: needs an https:// URL: $url", -1)
+                Pins.normalize(it) ?: return@withContext ShellResult("", "pin: isn't a SHA-256 (64 hex digits): $it", -1)
+            }
+        try {
+            var target = URL(url)
+            var sendMethod = if (body != null) method else "GET"
+            var sendBody = body
+            // Followed here rather than by HttpURLConnection, which would take the widget's headers (an API key, a
+            // secret) along to whatever server a redirect names: they go only to the server the widget wrote out.
+            repeat(MAX_REDIRECTS + 1) {
+                val connection = openHttp(target.toString(), timeoutSeconds * 1000, timeoutSeconds * 1000)
+                try {
+                    connection.instanceFollowRedirects = false
+                    if (pinned != null) (connection as HttpsURLConnection).pin(pinned)
+                    connection.setRequestProperty("User-Agent", "omarchy-widgets")
+                    if (origin(target) == origin(URL(url))) headers.forEach { (k, v) -> connection.setRequestProperty(k, v) }
+                    connection.requestMethod = sendMethod
+                    // A DELETE usually has no body, and some servers refuse one.
+                    if (sendBody != null && (sendMethod != "DELETE" || sendBody.isNotEmpty())) {
+                        connection.doOutput = true
+                        connection.setFixedLengthStreamingMode(sendBody.size)
+                        connection.outputStream.use { it.write(sendBody) }
+                    }
+                    val code = connection.responseCode
+                    val location = connection.getHeaderField("Location")
+                    if (code in REDIRECTS && location != null) {
+                        // The pin is for this one server; wherever else it points isn't known to be it.
+                        if (pinned != null) return@withContext ShellResult("", "a pinned request was redirected (to $location), not followed", -1)
+                        val next = redirect(code, target, URL(target, location), sendMethod, sendBody)
+                        target = next.url
+                        sendMethod = next.method
+                        sendBody = next.body
+                        return@repeat
+                    }
+                    val stream = if (code >= 400) connection.errorStream else connection.inputStream
+                    // Widgets show a few values; a runaway response mustn't fill memory. One cut short would read as
+                    // what the server said, or as broken JSON taken for text: it fails instead.
+                    val bytes = stream?.use { it.readUpTo(MAX_HTTP_BYTES + 1) } ?: ByteArray(0)
+                    if (bytes.size > MAX_HTTP_BYTES) return@withContext ShellResult("", HTTP_TOO_BIG, -1)
+                    val text = String(bytes, Charsets.UTF_8)
+                    return@withContext if (code in 200..299) ShellResult(text.trimEnd(), "", code) else ShellResult(text.trimEnd(), connection.responseMessage.orEmpty(), code)
+                } finally {
+                    connection.disconnect()
+                }
+            }
+            ShellResult("", "too many redirects", -1)
+        } catch (e: IOException) {
+            ShellResult("", listOfNotNull(e.message ?: e.toString(), LocalNetwork.hint(context, url)).joinToString("; "), -1)
+        }
+    }
+
+internal suspend fun WidgetServices.webSocketImpl(
+    url: String,
+    headers: Map<String, String>,
+    pin: String?,
+    opened: ((String) -> Boolean) -> Unit,
+    onText: (String) -> Unit,
+    onBinary: () -> Unit,
+) {
+    val pinned = pin?.let { Pins.normalize(it) ?: throw IOException("pin: isn't a SHA-256 (64 hex digits): $it") }
+    // Each holds a thread and a connection the whole time its page shows.
+    if (webSockets.incrementAndGet() > MAX_WEBSOCKETS) {
+        webSockets.decrementAndGet()
+        throw IOException("over $MAX_WEBSOCKETS WebSockets are open at once on the pages around this one")
+    }
+    try {
+        connectWebSocket(url, headers, pinned, opened, onText, onBinary)
+    } catch (e: IOException) {
+        throw withContext(Dispatchers.IO) { LocalNetwork.hint(context, url) }?.let { IOException("${e.message}; $it", e) } ?: e
+    } finally {
+        webSockets.decrementAndGet()
+    }
+}
+
+internal suspend fun WidgetServices.remoteFileImpl(url: String): File? {
+    if (!url.startsWith("https://")) return null
+    return fileLocks.getOrPut(url) { Mutex() }.withLock {
+        withContext(Dispatchers.IO) {
+            val file = File(fileCache, sha256Hex(url.toByteArray()))
+            val kept = file.takeIf { it.isFile }
+            if (kept != null && System.currentTimeMillis() - kept.lastModified() < FILE_FRESH_MS) return@withContext kept
+            val failed = fileFailed[url]
+            if (failed != null && SystemClock.elapsedRealtime() - failed < FILE_RETRY_MS) return@withContext kept
+            val bytes = runCatching { download(url) }.getOrNull()
+            if (bytes == null) {
+                fileFailed[url] = SystemClock.elapsedRealtime()
+                // An old copy beats none: it rarely changed, and the phone may be offline.
+                return@withContext kept
+            }
+            fileFailed.remove(url)
+            runCatching {
+                writeAtomically(file, bytes)
+                pruneFiles()
+                file
+            }.getOrNull()
+        }
+    }
+}
+
+/** A widget's request after a redirect. */
+internal class Redirect(
+    val url: URL,
+    val method: String,
+    val body: ByteArray?,
+)
+
+/** A URL's scheme, host and port: a redirect that keeps them keeps the widget's headers. */
+internal fun origin(u: URL) = Triple(u.protocol, u.host.lowercase(), if (u.port == -1) u.defaultPort else u.port)
+
+/**
+ * The request a redirect [code] from [from] to [to] asks for, as browsers make it: 303 asks for a GET, as 301 and 302
+ * do for a POST; the others send the same again. Throws when it isn't followed: from https down to http, or a body
+ * (which may hold a secret, bound to the server the widget wrote out) to another server.
+ */
+internal fun redirect(
+    code: Int,
+    from: URL,
+    to: URL,
+    method: String,
+    body: ByteArray?,
+): Redirect {
+    if (to.protocol != "https" && to.protocol != "http") throw IOException("redirected to a URL that isn't http(s), not followed")
+    if (from.protocol == "https" && to.protocol == "http") throw IOException("redirected from https to http (${to.host}), not followed")
+    if (code == 303 || (code == 301 || code == 302) && method == "POST") return Redirect(to, "GET", null)
+    if (body != null && body.isNotEmpty() && origin(to) != origin(from)) throw IOException("redirected to another server (${to.host}), which would get the request's body: not followed")
+    return Redirect(to, method, body)
+}
+
+/** An embedded sound, `asset x = base64"..."`, for MediaPlayer. */
+internal class BytesSource(
+    internal val bytes: ByteArray,
+) : MediaDataSource() {
+    override fun getSize() = bytes.size.toLong()
+
+    override fun readAt(
+        position: Long,
+        buffer: ByteArray,
+        offset: Int,
+        size: Int,
+    ): Int {
+        if (position >= bytes.size) return -1
+        val n = minOf(size, bytes.size - position.toInt())
+        System.arraycopy(bytes, position.toInt(), buffer, offset, n)
+        return n
+    }
+
+    override fun close() {}
+}
+

@@ -248,3 +248,42 @@ internal fun WidgetServices.system(): Value {
         ),
     )
 }
+
+internal fun WidgetServices.soundImpl(
+    owner: Any,
+    file: File?,
+    bytes: ByteArray?,
+    failed: (String) -> Unit,
+) {
+    scope.launch(Dispatchers.Main) {
+        val audio = context.getSystemService(AudioManager::class.java)
+        fun release(p: MediaPlayer) {
+            if (players[owner] === p) players.remove(owner)
+            p.release()
+            if (players.isEmpty()) audio.abandonAudioFocusRequest(soundFocus)
+        }
+        players[owner]?.let(::release)
+        if (file == null && bytes == null) return@launch
+        val p = MediaPlayer()
+        try {
+            p.setAudioAttributes(soundAttributes)
+            if (file != null) p.setDataSource(file.path) else p.setDataSource(BytesSource(bytes!!))
+            p.setOnPreparedListener {
+                if (players[owner] !== it) return@setOnPreparedListener
+                audio.requestAudioFocus(soundFocus)
+                it.start()
+            }
+            p.setOnCompletionListener(::release)
+            p.setOnErrorListener { mp, what, _ ->
+                failed("not a sound Android can play (error $what)")
+                release(mp)
+                true
+            }
+            players[owner] = p
+            p.prepareAsync()
+        } catch (e: Exception) {
+            failed(e.message ?: e.toString())
+            release(p)
+        }
+    }
+}

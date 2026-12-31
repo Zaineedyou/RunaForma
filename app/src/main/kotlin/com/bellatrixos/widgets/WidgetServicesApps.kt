@@ -301,3 +301,145 @@ internal fun WidgetServices.power(): Value {
 
 /** `source m = android.modifiers`: how the extra keys hold each modifier, `{ctrl, alt, shift}`, each "off", "once" or "locked". */
 internal fun WidgetServices.modifiers(): Value = Obj(runtime.keyboard.latches.mapValues { (_, m) -> Str(m.latch.name.lowercase()) })
+
+internal fun WidgetServices.androidImpl(name: String): Value =
+    when (name) {
+        "battery" -> battery(context)
+        "power" -> power()
+        "device" -> device()
+        "system" -> system()
+        "network" -> network()
+        "media" -> media.value()
+        "notifications" -> notifications.value()
+        "volume" -> volume.value()
+        "alarm" -> alarm.value()
+        "audio" -> audio.value()
+        "modes" -> modes.value()
+        "sim" -> sim.value()
+        "airpods" -> airpods.value()
+        "apps" -> apps()
+        "agents" -> agents()
+        "recent" -> recent()
+        "drawer" -> drawer()
+        "modifiers" -> modifiers()
+        else -> throw WidgetError("unknown android source $name")
+    }
+
+/**
+ * An app's icon as the drawer shows it (its silhouette with monochrome icons), badge included. By package, the launcher's
+ * own profile first; `pkg@work` and `pkg@clone` ask for the copy in a work profile or a clone profile, and nothing else.
+ */
+internal fun WidgetServices.appIconImpl(pkg: String): ImageBitmap? {
+    val apps = runtime.androidApps
+    val copies = appsByPackage[pkg.substringBefore('@')] ?: return null
+    val app =
+        when (pkg.substringAfter('@', "")) {
+            "work" -> copies.firstOrNull { it.work }
+            "clone" -> copies.firstOrNull { it.clone }
+            "" -> copies.firstOrNull { it.profile == null } ?: copies.first()
+            else -> null
+        } ?: return null
+    val key = androidAppKey(app.component, app.profile)
+    return if (LauncherStyle.monochromeIcons) apps.masks[key] else apps.icons[key]
+}
+
+internal fun WidgetServices.launcherIconImpl(key: String) =
+    offered[key]?.let { (_, s) -> if (LauncherStyle.monochromeIcons) s.mask else s.icon } ?: appIconOf(runtime, key, LauncherStyle.monochromeIcons)
+
+internal fun WidgetServices.shortcutsImpl(
+    key: String,
+    done: (Value) -> Unit,
+) {
+    val app = (hitOf(key) as? AppHit.Android)?.app
+    val menu = app?.let { appHandlers?.shortcuts?.invoke(it) } ?: return done(Lst(emptyList()))
+    scope.launch {
+        val list = withContext(Dispatchers.IO) { runCatching { menu.load() }.getOrDefault(emptyList()) }
+        // Only the latest few menus' keys stay: a key from a menu long closed opens nothing.
+        if (offered.size > MAX_OFFERED) offered.clear()
+        done(
+            Lst(
+                list.map { s ->
+                    val k = "x:" + offeredCount++
+                    offered[k] = menu to s
+                    Obj(mapOf("key" to Str(k), "name" to Str(s.label), "icon" to Str("icon:$k")))
+                },
+            ),
+        )
+    }
+}
+
+/** Runs a widget action: terminal, app, run, url, launcher, media, volume, notification, ... */
+internal fun WidgetServices.actImpl(
+    name: String,
+    args: List<Value>,
+    done: () -> Unit,
+) {
+    // A value still loading (…) would otherwise open, copy or run the text "null".
+    if (args.firstOrNull() == Null) return
+    val arg = args.firstOrNull()?.toString().orEmpty()
+    if (name == "run") return run(arg) { done() }
+    // Keys go out as they're pressed, many a second while one repeats: nothing to refresh after them.
+    when (name) {
+        "pressKey" -> return KeyNames.combo(arg)?.let { runtime.keyboard.flush(); runtime.keyboard.press(it) } ?: Unit
+        "typeText" -> return runtime.keyboard.run { flush(); type(arg) }
+        "latch" -> return runtime.keyboard.latch(arg, args.getOrNull(1).textOrNull())
+        "pickImages" -> return runtime.keyboard.pickImages()
+        // Nothing to refresh: the source follows the grant itself.
+        "location" -> return runtime.location.request()
+        "calendar" ->
+            return when {
+                arg == "request" -> runtime.calendar.request()
+                // An event still loading (…) would open today instead.
+                args.getOrNull(1) == Null -> Unit
+                else -> runtime.calendar.open(args.getOrNull(1))
+            }
+    }
+    when (name) {
+        // Named after the command (btop, dua, ...) unless the widget passes a name.
+        "terminal" -> runtime.terminal("$arg; exec bash", args.getOrNull(1)?.toString() ?: arg.substringBefore(' '))
+        "app" -> runtime.launch(arg)
+        // Any scheme an app handles: tel:, geo:, mailto:, ... One nothing handles mustn't crash the launcher.
+        "url" -> if (!context.openUrl(arg)) Toast.makeText(context, context.getString(R.string.widgets_no_app_opens, arg), Toast.LENGTH_SHORT).show()
+        "launcher" -> launcherAction?.invoke(arg)
+        "media" -> media.control(arg, args.getOrNull(1))
+        "volume" -> volume.control(args[0], args.getOrNull(1).textOrNull())
+        "notification" -> notifications.control(arg, args.getOrNull(1).textOrNull(), args.getOrNull(2))
+        "settings" -> panels.open(arg, media.playingPackage())
+        "androidApp" -> openAndroidApp(arg)
+        "copy" -> copy(arg)
+        "notify" -> notify(arg, args.getOrNull(1).textOrNull())
+        "torch" -> modes.torch(args[0])
+        "audio" -> audio.control(arg)
+        "airpods" -> airpods.control(arg, args.getOrNull(1))
+        // Notification access lets the launcher switch it; without it, the setting that grants it. Granted but not
+        // bound yet: Android's own DND setting this time, while the listener binds again for the next tap.
+        "dnd" ->
+            when {
+                !media.granted -> media.openAccessSettings()
+                !modes.dnd(args[0]) { panels.open("dnd") } -> {
+                    media.reconnect()
+                    panels.open("dnd")
+                }
+            }
+        "share" -> share(arg)
+        // Android's own touch feedback effects, so the user's setting still decides; a word from a value it doesn't
+        // know is medium, as haptic() was before it took one.
+        "haptic" ->
+            view?.performHapticFeedback(
+                when (args.firstOrNull().textOrNull()) {
+                    "light" -> HapticFeedbackConstants.CLOCK_TICK
+                    "strong" -> HapticFeedbackConstants.LONG_PRESS
+                    else -> HapticFeedbackConstants.VIRTUAL_KEY
+                },
+            )
+        "open" -> openApp(arg)
+        "ask" -> ask(arg, args.getOrNull(1).textOrNull())
+        "appAction" -> args.getOrNull(1).textOrNull()?.let { appAction(arg, it) }
+        "workApps" -> workApps(arg)
+    }
+    // Anything the action changed should show up without waiting for the next interval.
+    scope.launch {
+        delay(500)
+        done()
+    }
+}
