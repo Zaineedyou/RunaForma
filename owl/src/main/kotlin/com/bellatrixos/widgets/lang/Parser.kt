@@ -357,7 +357,7 @@ class Parser private constructor(
         return Stmt.Do(e, start.pos)
     }
 
-    private fun stringExpr(tok: Token): Expr {
+    internal fun stringExpr(tok: Token): Expr {
         if (tok.parts.size == 1 && tok.parts[0] is StrPart.Lit) return Expr.Lit(Str((tok.parts[0] as StrPart.Lit).text), tok.pos)
         val parts =
             tok.parts.map { part ->
