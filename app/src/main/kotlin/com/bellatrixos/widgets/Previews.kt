@@ -126,19 +126,6 @@ internal class Previews(
             val created = dm.createVirtualDisplay("bellatrix-preview", widthPx, heightPx, dpi, reader.surface, 0) ?: return false
             display = created
             presentation = present(created.display, owner, content)
-                Presentation(context, created.display).apply {
-                    window?.setBackgroundDrawable(ColorDrawable(android.graphics.Color.TRANSPARENT))
-                    val view =
-                        ComposeView(this.context).apply {
-                            setContent { CompositionLocalProvider(LocalOffscreen provides true) { content() } }
-                        }
-                    setContentView(view, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
-                    window?.decorView?.let {
-                        it.setViewTreeLifecycleOwner(owner)
-                        it.setViewTreeSavedStateRegistryOwner(owner)
-                    }
-                    show()
-                }
             withTimeoutOrNull(READY_TIMEOUT_MS) { ready() }
             // Time to lay out what just loaded, decode images and draw it.
             delay(SETTLE_MS)
@@ -179,6 +166,19 @@ internal class Previews(
     }
 
     private fun present(display: android.view.Display, owner: Owner, content: @Composable () -> Unit): Presentation {
+        return Presentation(context, display).apply {
+            window?.setBackgroundDrawable(ColorDrawable(android.graphics.Color.TRANSPARENT))
+            val view =
+                ComposeView(this.context).apply {
+                    setContent { CompositionLocalProvider(LocalOffscreen provides true) { content() } }
+                }
+            setContentView(view, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+            window?.decorView?.let {
+                it.setViewTreeLifecycleOwner(owner)
+                it.setViewTreeSavedStateRegistryOwner(owner)
+            }
+            show()
+        }
     }
 
     private fun Image.toBitmap(

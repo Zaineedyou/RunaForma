@@ -146,6 +146,7 @@ class GeckoTabView
         private fun attach(s: GeckoSession) {
             // Counts what the engine blocks, for "N trackers blocked".
             bindContentBlocking(s)
+            s.navigationDelegate =
                 object : GeckoSession.NavigationDelegate {
                     override fun onLocationChange(
                         session: GeckoSession,
@@ -225,7 +226,6 @@ class GeckoTabView
                         onProgress?.invoke(progress)
                     }
                 }
-            s.navigationDelegate =
         }
 
         private fun bindContentEvents(s: GeckoSession) {

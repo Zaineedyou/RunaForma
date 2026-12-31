@@ -234,12 +234,12 @@ class UILicenses : Fragment() {
                         if (component.license == "public-domain") {
                             null
                         } else {
-                            runCatching { context.assets.open("licenses/${component.license}.txt").bufferedReader().use { it.readText() } }.getOrNull()
+                            runCatching { context?.assets?.open("licenses/${component.license}.txt")?.bufferedReader()?.use { it.readText() } }.getOrNull()
                         }
                     // The LGPL is a set of permissions on top of the GPL 3.0, so it ships with both texts.
                     val gpl =
                         if (component.license == "lgpl-3.0") {
-                            runCatching { context.assets.open("licenses/gpl-3.0.txt").bufferedReader().use { it.readText() } }.getOrNull()
+                            runCatching { context?.assets?.open("licenses/gpl-3.0.txt")?.bufferedReader()?.use { it.readText() } }.getOrNull()
                         } else {
                             null
                         }

@@ -197,7 +197,6 @@ internal suspend fun WidgetInstance.listen(
 private fun WidgetInstance.describeFailure(e: Throwable, g: Global.Source): String {
     val err = e.message ?: e.toString()
     if (!g.status) report("${g.name}: $err")
-                } finally {
     return err
 }
 
