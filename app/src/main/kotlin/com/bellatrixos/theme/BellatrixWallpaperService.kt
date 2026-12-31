@@ -71,7 +71,7 @@ class BellatrixWallpaperService : WallpaperService() {
         /** Every GL object, the player and the animation below belong to this thread alone. */
         private val gl = Handler(thread.looper)
 
-        @Volatile private var colors: Map<String, String> = emptyMap()
+        @Volatile internal var colors: Map<String, String> = emptyMap()
 
         @Volatile private var visible = false
 
@@ -85,13 +85,13 @@ class BellatrixWallpaperService : WallpaperService() {
         internal var eglSurface: EGLSurface = EGL14.EGL_NO_SURFACE
         internal var boundSurface: Surface? = null
         internal var ready = false
-        private var width = 0
-        private var height = 0
+        internal var width = 0
+        internal var height = 0
         internal var program2d = 0
         internal var programOes = 0
 
         /** Where the launcher's pages are scrolled, 0 to 1: a still background slides along. */
-        private var xOffset = 0.5f
+        internal var xOffset = 0.5f
 
         /** The still image showing, in software memory so GL can read it. */
         internal var still: Bitmap? = null
@@ -109,12 +109,12 @@ class BellatrixWallpaperService : WallpaperService() {
         internal var player: MediaPlayer? = null
         private var videoTexture: SurfaceTexture? = null
         private var videoSurface: Surface? = null
-        private var videoTex = 0
-        private var videoWidth = 0
-        private var videoHeight = 0
-        private var videoFrame = false
-        private val videoMatrix = FloatArray(16).also { Matrix.setIdentityM(it, 0) }
-        private val identity = FloatArray(16).also { Matrix.setIdentityM(it, 0) }
+        internal var videoTex = 0
+        internal var videoWidth = 0
+        internal var videoHeight = 0
+        internal var videoFrame = false
+        internal val videoMatrix = FloatArray(16).also { Matrix.setIdentityM(it, 0) }
+        internal val identity = FloatArray(16).also { Matrix.setIdentityM(it, 0) }
 
         private val images = WallpaperImages(this@BellatrixWallpaperService)
 
@@ -432,85 +432,9 @@ class BellatrixWallpaperService : WallpaperService() {
 
         // ---- Drawing ----
 
-        private fun render() {
-            if (!ready || width <= 0 || height <= 0) return
-            val bg = color("background", Color.BLACK)
-            GLES20.glViewport(0, 0, width, height)
-            GLES20.glClearColor(Color.red(bg) / 255f, Color.green(bg) / 255f, Color.blue(bg) / 255f, 1f)
-            GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT)
-            val picture = still
-            when {
-                video != null && videoFrame && videoTex != 0 -> drawVideo()
-                animated != null && gifTex != 0 && gifUploaded -> drawQuad(program2d, GLES20.GL_TEXTURE_2D, gifTex, FULL, identity)
-                picture != null && stillTex != 0 && !picture.isRecycled -> {
-                    val src = wallpaperCrop(picture.width, picture.height, width, height, xOffset)
-                    val l = src.left / picture.width.toFloat()
-                    val r = src.right / picture.width.toFloat()
-                    val t = src.top / picture.height.toFloat()
-                    val b = src.bottom / picture.height.toFloat()
-                    drawQuad(program2d, GLES20.GL_TEXTURE_2D, stillTex, floatArrayOf(l, b, r, b, l, t, r, t), identity)
-                }
-            }
-            if (!EGL14.eglSwapBuffers(display, eglSurface)) Log.w(TAG, "swap failed: 0x" + Integer.toHexString(EGL14.eglGetError()))
-        }
 
-        /** The video fills the screen from its center, like a still one. */
-        private fun drawVideo() {
-            var u0 = 0f
-            var u1 = 1f
-            var v0 = 0f
-            var v1 = 1f
-            if (videoWidth > 0 && videoHeight > 0) {
-                val videoRatio = videoWidth.toFloat() / videoHeight
-                val screenRatio = width.toFloat() / height
-                if (videoRatio > screenRatio) {
-                    val f = screenRatio / videoRatio
-                    u0 = (1f - f) / 2f
-                    u1 = u0 + f
-                } else {
-                    val f = videoRatio / screenRatio
-                    v0 = (1f - f) / 2f
-                    v1 = v0 + f
-                }
-            }
-            drawQuad(programOes, GLES11Ext.GL_TEXTURE_EXTERNAL_OES, videoTex, floatArrayOf(u0, v0, u1, v0, u0, v1, u1, v1), videoMatrix)
-        }
 
-        /** Draws the GIF's current frame, covering the screen from its center, into [gifBitmap] and uploads that. */
-        private fun drawGifFrame() {
-            val gif = animated ?: return
-            if (!ready || width <= 0 || height <= 0 || gif.intrinsicWidth <= 0 || gif.intrinsicHeight <= 0) return
-            var bmp = gifBitmap
-            var canvas = gifCanvas
-            if (bmp == null || canvas == null) {
-                bmp = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
-                canvas = Canvas(bmp)
-                gifBitmap = bmp
-                gifCanvas = canvas
-                gifUploaded = false
-            }
-            bmp.eraseColor(color("background", Color.BLACK))
-            val scale = max(width.toFloat() / gif.intrinsicWidth, height.toFloat() / gif.intrinsicHeight)
-            val w = (gif.intrinsicWidth * scale).roundToInt()
-            val h = (gif.intrinsicHeight * scale).roundToInt()
-            val left = (width - w) / 2
-            val top = (height - h) / 2
-            gif.setBounds(left, top, left + w, top + h)
-            gif.draw(canvas)
-            if (gifTex == 0) gifTex = newTexture(GLES20.GL_TEXTURE_2D)
-            GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, gifTex)
-            if (gifUploaded) {
-                GLUtils.texSubImage2D(GLES20.GL_TEXTURE_2D, 0, 0, 0, bmp)
-            } else {
-                GLUtils.texImage2D(GLES20.GL_TEXTURE_2D, 0, bmp, 0)
-                gifUploaded = true
-            }
-        }
 
-        private fun color(
-            key: String,
-            fallback: Int,
-        ): Int = colors[key]?.let { runCatching { Color.parseColor(it) }.getOrNull() } ?: fallback
 
         /** The theme palette, accent first: Android seeds its system colors from the most prominent one. */
         override fun onComputeColors(): WallpaperColors? {
