@@ -252,3 +252,32 @@ internal fun Compiler.send(
     val message = request(url, root) { withSecrets { ex(call.args[1], scope) } }
     return { env -> env.host.send(slot, message(env)) }
 }
+
+/**
+ * Lists a command for the reviewer, and its text for [scripts]. Fixed text as it is; put together while
+ * the widget runs, its [shapes] when every value goes in through sh(...) where quoting holds, and
+ * "[what] built from widget values" when one doesn't: then it could run anything.
+ */
+internal fun Compiler.listCommand(
+    e: Expr,
+    ev: Ev,
+    s: Scope,
+    what: String,
+    prefix: String = "",
+) {
+    (reviewed(e, s) as? Str)?.v?.let {
+        scripts += it
+        commands += prefix + it
+        return
+    }
+    val shapes = shapes(e, s)?.takeIf { it.all(ShellWords::quotable) }
+    if (shapes == null) {
+        commands += "$prefix$what built from widget values"
+        return
+    }
+    for (shape in shapes) {
+        // For ShellWords, a value is a word it skips, like a variable.
+        scripts += shape.replace(VALUE, "\"\$v\"").replace(NUMBER, "0")
+        commands += prefix + shape
+    }
+}

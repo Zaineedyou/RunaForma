@@ -52,3 +52,32 @@ internal fun Compiler.noProps(
     body.animations.firstOrNull()?.let { fail("animate can't go inside $where", it.pos) }
     body.decls.firstOrNull()?.let { fail("declarations belong at the top of the widget", it.pos) }
 }
+
+internal fun Compiler.trigger(d: Decl.Trigger): Trigger {
+    since(d.kind, d.pos)
+    if (d.kind == "every" && (d.expr as? Expr.Name)?.name == "frame") {
+        since(EVERY_FRAME, d.pos)
+        // Run by the frame clock, which only runs for an animated widget.
+        animated = true
+        return Trigger(TriggerKind.FRAME, Ev.of(Null), handler(Handler(d.kind, d.stmts, d.pos), root, listOf("dt")), d.pos)
+    }
+    val expr =
+        if (d.kind == "every") {
+            val seconds = constant(d.expr, "every").num() ?: fail("every takes an interval, like every 10s { ... }, or frame: every frame { ... }", d.expr.pos)
+            if (!(seconds >= 1)) fail("every runs at most once a second", d.expr.pos)
+            Ev.of(Num(seconds))
+        } else {
+            ex(d.expr, root)
+        }
+    if (d.kind != "every" && expr.const != null) fail("${d.kind} needs a value that changes, like a state or a source", d.expr.pos)
+    if (d.first) since(ON_FIRST, d.pos)
+    val each =
+        if (d.each) {
+            since(ON_EACH, d.pos)
+            wsSlot(d.expr, root) ?: fail("on … each runs for every message of a ws(...) source, by its name: on feed each { ... }", d.expr.pos)
+        } else {
+            null
+        }
+    val dictation = d.kind == "on" && (d.expr as? Expr.Member)?.let { m -> m.name == "final" && (m.e as? Expr.Name)?.name in speechSources } == true
+    return Trigger(TriggerKind.of(d.kind), expr, handler(Handler(d.kind, d.stmts, d.pos), root, TRIGGER_PARAMS[d.kind].orEmpty()), d.pos, d.first, dictation, each)
+}

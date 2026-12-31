@@ -170,3 +170,67 @@ internal fun Compiler.reviewed(
         reviewing = was
     }
 }
+
+/**
+ * A Browser's url: a page from the web, at a host written out in the file, so the review can list it as
+ * "browser GET <url>" the way it lists http(...). https only: file:, content:, javascript: and data: say
+ * where a file is or run code, and http sends the page in the clear. Its values follow the same rule as a
+ * URL's anywhere: enc() around each, and none of them the host.
+ */
+internal fun Compiler.browserUrl(
+    e: Expr,
+    ev: Ev,
+    s: Scope,
+) {
+    // Each way it can turn out: url: ready ? "https://a.test/" : "https://a.test/start".
+    if (e is Expr.Cond) return listOf(e.a, e.b).forEach { browserUrl(it, ex(it, s), s) }
+    val whole = constText(e, s)
+    val start = whole ?: constantStart(e, s)
+    if (start.startsWith("http://")) fail("a Browser loads over https only", e.pos)
+    if (start.isNotEmpty() && !start.startsWith("https://")) {
+        fail("a Browser loads pages from the web, so https:// only: not file:, content:, javascript: or data:", e.pos)
+    }
+    // A page that's null loads nothing: nothing to check, and nothing to list.
+    if (ev.const == Null) return
+    val listed =
+        whole?.let { listOf(it) }
+            ?: shapes(e, s, "enc")?.takeIf { it.isNotEmpty() && it.all(FIXED_HOST::containsMatchIn) }
+    if (listed == null) {
+        val (msg, pos) = urlWarning(e, s) ?: ("a Browser's url is https:// at a host written in the file, with its values put through enc()" to e.pos)
+        fail(msg, pos)
+    }
+    listed.forEach { commands += "browser GET $it" }
+}
+
+/**
+ * What [e] can turn out as, one string per way, with each sh(...) as [VALUE] and each number as
+ * [NUMBER]. Null when a value goes in any other way, or there are more than [MAX_SHAPES].
+ */
+internal fun Compiler.shapes(
+    e: Expr,
+    s: Scope,
+    value: String = "sh",
+): List<String>? {
+    reviewed(e, s)?.let { c ->
+        // A URL that's null pauses its source: no shape.
+        return if (c is Str || c is Num) listOf(c.toString()) else if (c == Null && value == "enc") emptyList() else null
+    }
+    // Capped at each step: "${a ? "x" : "y"}" twenty times over would otherwise be millions of strings.
+    fun capped(l: List<String>) = l.distinct().takeIf { it.size <= MAX_SHAPES }
+
+    fun join(
+        a: List<String>,
+        b: List<String>,
+    ) = capped(a.flatMap { x -> b.map { x + it } })
+    val out =
+        when (e) {
+            is Expr.Interp -> e.parts.fold(listOf("")) { acc, p -> join(acc, shapes(p, s, value) ?: return null) ?: return null }
+            is Expr.Binary -> if (e.op == "+") join(shapes(e.a, s, value) ?: return null, shapes(e.b, s, value) ?: return null) else null
+            is Expr.Cond -> capped((shapes(e.a, s, value) ?: return null) + (shapes(e.b, s, value) ?: return null))
+            is Expr.Call -> if (e.name == value) listOf(VALUE) else if (e.name in NUMBERS) listOf(NUMBER) else null
+            // A top-level let that is fixed text: `let api = "https://..."` and then "${api}/x".
+            is Expr.Name -> constText(e, s)?.let { listOf(it) }
+            else -> null
+        }
+    return out?.let(::capped)
+}

@@ -202,3 +202,21 @@ internal fun Compiler.asset(d: Decl.Asset): Global.Asset {
     if (bytes.size > MAX_ASSET_BYTES) fail("asset '${d.name}' is over 2 MB", d.pos)
     return Global.Asset(d.name, bytes)
 }
+
+/**
+ * Every text a Shader's code can be, when each is fixed: a literal or a top-level let (`code: print`), joined
+ * (`lib + city`) or picked (`night ? dark : day`); null when any is worked out while the widget runs.
+ */
+internal fun Compiler.shaderTexts(
+    e: Expr,
+    s: Scope,
+): List<String>? =
+    when {
+        e is Expr.Cond -> (shaderTexts(e.a, s) ?: return null) + (shaderTexts(e.b, s) ?: return null)
+        e is Expr.Binary && e.op == "+" -> {
+            val a = shaderTexts(e.a, s) ?: return null
+            val b = shaderTexts(e.b, s) ?: return null
+            a.flatMap { x -> b.map { x + it } }.take(MAX_SHADER_TEXTS)
+        }
+        else -> constText(e, s)?.let(::listOf)
+    }
