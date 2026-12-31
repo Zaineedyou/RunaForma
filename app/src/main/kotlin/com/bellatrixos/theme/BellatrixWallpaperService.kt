@@ -116,6 +116,8 @@ class BellatrixWallpaperService : WallpaperService() {
         private val videoMatrix = FloatArray(16).also { Matrix.setIdentityM(it, 0) }
         private val identity = FloatArray(16).also { Matrix.setIdentityM(it, 0) }
 
+        private val images = WallpaperImages(this@BellatrixWallpaperService)
+
         private val quadPos = floatBuffer(floatArrayOf(-1f, -1f, 1f, -1f, -1f, 1f, 1f, 1f))
         private val quadTex = floatBuffer(FloatArray(8))
 
@@ -247,97 +249,15 @@ class BellatrixWallpaperService : WallpaperService() {
                     val gif =
                         image
                             ?.takeIf { it.isAnimatedImageBackground() && Build.VERSION.SDK_INT >= Build.VERSION_CODES.P }
-                            ?.let(::decodeAnimatedDrawable)
+                            ?.let(images::decodeAnimatedDrawable)
                     val movie = file?.takeIf { changed && it.isVideoBackground() }
                     // A video shows its first frame at once, as a picture, and moves when the player has frames: the
                     // screen is never left on the plain color while the player starts, or if it can't play this file.
-                    val picture = if (image != null && gif == null) decodeStill(image) else movie?.let { posterFrame(it) }
+                    val picture = if (image != null && gif == null) images.decodeStill(image) else movie?.let { images.posterFrame(it) }
                     gl.post { show(themeColors, changed, picture, gif, movie) }
                 }
             }
         }
-
-        /** The first frame of a video, scaled like [decodeStill], or null when this phone can't read one. */
-        private fun posterFrame(file: File): Bitmap? {
-            val retriever = MediaMetadataRetriever()
-            return try {
-                retriever.setDataSource(file.path)
-                val frame = retriever.getFrameAtTime(0, MediaMetadataRetriever.OPTION_CLOSEST_SYNC) ?: return null
-                val screen = resources.displayMetrics
-                val side = max(screen.widthPixels, screen.heightPixels) * 3 / 4
-                val scale = min(min(1f, side.toFloat() / min(frame.width, frame.height)), MAX_TEXTURE.toFloat() / max(frame.width, frame.height))
-                val sized =
-                    if (scale < 1f) {
-                        Bitmap.createScaledBitmap(frame, (frame.width * scale).roundToInt().coerceAtLeast(1), (frame.height * scale).roundToInt().coerceAtLeast(1), true)
-                    } else {
-                        frame
-                    }
-                if (sized.config == Bitmap.Config.HARDWARE) sized.copy(Bitmap.Config.ARGB_8888, false) else sized
-            } catch (e: Exception) {
-                Log.w(TAG, "no first frame for the video", e)
-                null
-            } finally {
-                runCatching { retriever.release() }
-            }
-        }
-
-        /** Animated decode stays behind the version guard, so the engine never carries an API-28 field type. */
-        @RequiresApi(Build.VERSION_CODES.P)
-        private fun decodeAnimatedDrawable(file: File): Drawable? =
-            decodeAnimated(file, this@BellatrixWallpaperService)
-
-        /** Only called with the same API-28 guard as [decodeAnimatedDrawable]. */
-        @RequiresApi(Build.VERSION_CODES.P)
-        private fun setAnimatedRepeat(drawable: Drawable) {
-            if (drawable is AnimatedImageDrawable) drawable.repeatCount = AnimatedImageDrawable.REPEAT_INFINITE
-        }
-
-        /** A still image as a software bitmap (GL can't read a hardware one), covering the screen with room to slide. */
-        private fun decodeStill(file: File): Bitmap? {
-            val screen = resources.displayMetrics
-            val side = max(screen.widthPixels, screen.heightPixels) * 3 / 4
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-                val decoded = decodeStillApi28(file, side)
-                if (decoded != null) return decoded
-            }
-            // API 23-27, or a format ImageDecoder couldn't read: BitmapFactory with the same target size.
-            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-            BitmapFactory.decodeFile(file.path, bounds)
-            val w = bounds.outWidth
-            val h = bounds.outHeight
-            if (w <= 0 || h <= 0) return null
-            val scale = min(min(1f, side.toFloat() / min(w, h)), MAX_TEXTURE.toFloat() / max(w, h))
-            val options =
-                BitmapFactory.Options().apply {
-                    inSampleSize = max(1, (1f / scale).toInt())
-                    inPreferredConfig = Bitmap.Config.ARGB_8888
-                }
-            val decoded = BitmapFactory.decodeFile(file.path, options) ?: return null
-            val targetW = (w * scale).roundToInt().coerceAtLeast(1)
-            val targetH = (h * scale).roundToInt().coerceAtLeast(1)
-            return if (decoded.width > targetW || decoded.height > targetH) {
-                val sized = Bitmap.createScaledBitmap(decoded, targetW, targetH, true)
-                if (sized !== decoded) decoded.recycle()
-                sized
-            } else {
-                decoded
-            }
-        }
-
-        /** API-28-only still decoder, called only with a version guard. */
-        @RequiresApi(Build.VERSION_CODES.P)
-        private fun decodeStillApi28(
-            file: File,
-            side: Int,
-        ): Bitmap? =
-            runCatching {
-                ImageDecoder.decodeBitmap(ImageDecoder.createSource(file)) { decoder, info, _ ->
-                    val (w, h) = info.size.width to info.size.height
-                    val scale = min(min(1f, side.toFloat() / min(w, h)), MAX_TEXTURE.toFloat() / max(w, h))
-                    if (scale < 1f) decoder.setTargetSize((w * scale).roundToInt().coerceAtLeast(1), (h * scale).roundToInt().coerceAtLeast(1))
-                    decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
-                }
-            }.getOrNull()
 
         /** On the render thread: takes what [reload] decoded and shows it. */
         private fun show(
@@ -355,7 +275,7 @@ class BellatrixWallpaperService : WallpaperService() {
                 video = movie
                 if (gif != null) {
                     gif.callback = frames
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) setAnimatedRepeat(gif)
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) images.setAnimatedRepeat(gif)
                     animated = gif
                 }
                 if (ready) applyContent()
