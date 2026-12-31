@@ -55,7 +55,7 @@ import com.bellatrixos.system.registerNotExported
  * launchers use. Private space stays hidden: listing it takes ACCESS_HIDDEN_PROFILES.
  */
 class AndroidAppCatalog(
-    private val context: Context,
+    internal val context: Context,
 ) {
     val apps = mutableStateListOf<AndroidApp>()
 
@@ -103,9 +103,9 @@ class AndroidAppCatalog(
     var workProfiles by mutableStateOf(emptySet<Long>())
         private set
 
-    private val launcherApps = context.getSystemService(LauncherApps::class.java)
+    internal val launcherApps = context.getSystemService(LauncherApps::class.java)
     private val userManager = context.getSystemService(UserManager::class.java)
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+    internal val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
 
     @OptIn(ExperimentalCoroutinesApi::class)
     private val iconDispatcher = Dispatchers.IO.limitedParallelism(4)
@@ -272,12 +272,12 @@ class AndroidAppCatalog(
         open(ref, user, freeformOptions())
     }
 
-    private fun open(
+    internal fun open(
         ref: ShortcutRef,
         user: UserHandle,
     ) = open(ref, user, null)
 
-    private fun open(
+    internal fun open(
         ref: ShortcutRef,
         user: UserHandle,
         options: Bundle?,
@@ -331,110 +331,8 @@ class AndroidAppCatalog(
         return true
     }
 
-    /**
-     * Pins the shortcut an app asked to put on the home screen, once the user agreed, and returns it; null when it
-     * can't be pinned anymore (the request was answered already, or this isn't the default home app now).
-     */
-    fun accept(request: LauncherApps.PinItemRequest): AndroidShortcut? {
-        val info = request.shortcutInfo ?: return null
-        // Throws if it was accepted already.
-        val pinned = runCatching { request.isValid && request.accept() }.onFailure { Log.w(TAG, "cannot pin ${info.id} of ${info.`package`}", it) }.getOrDefault(false)
-        if (!pinned) return null
-        reload()
-        val user = info.userHandle
-        val profile = serialOf(user)
-        return AndroidShortcut(shortcutLabel(info), ShortcutRef(info.`package`, info.id), user, profile, cloned(profile))
-    }
-
-    /**
-     * The shortcuts [app] offers in its long-press menu, with their icons; none while this isn't the default home app,
-     * or [app]'s profile is paused or locked. Blocks: call off the main thread.
-     */
-    fun offered(app: AndroidApp): List<OfferedShortcut> {
-        if (!listsShortcuts || paused(app.profile)) return emptyList()
-        val query =
-            ShortcutQuery()
-                .setPackage(app.component.packageName)
-                .setActivity(app.component)
-                .setQueryFlags(ShortcutQuery.FLAG_MATCH_MANIFEST or ShortcutQuery.FLAG_MATCH_DYNAMIC)
-        val infos =
-            runCatching { launcherApps.getShortcuts(query, app.user) }
-                .onFailure { Log.w(TAG, "cannot list the shortcuts of ${app.component}", it) }
-                .getOrNull()
-                .orEmpty()
-                .filter { it.isEnabled }
-        val density = context.resources.displayMetrics.densityDpi
-        return offeredOrder(infos, { it.isDynamic }, { it.rank }).map { info ->
-            val icon =
-                runCatching { launcherApps.getShortcutIconDrawable(info, density)?.let { render(it, app.profile, app.clone) } }
-                    .onFailure { Log.w(TAG, "cannot load the icon of ${info.id}", it) }
-                    .getOrNull()
-            OfferedShortcut(shortcutLabel(info), ShortcutRef(info.`package`, info.id), app.user, icon?.first, icon?.second)
-        }
-    }
-
-    /** Opens a shortcut from an app's long-press menu, as [open] does a pinned one. */
-    fun open(shortcut: OfferedShortcut) = open(shortcut.ref, shortcut.user)
-
-    /**
-     * Pins a shortcut from an app's long-press menu, so it's listed and opens like one the app asked to pin, then
-     * hands it to [onPinned]; not if it can't be pinned (this isn't the default home app anymore).
-     */
-    fun pin(
-        shortcut: OfferedShortcut,
-        onPinned: (AndroidShortcut) -> Unit,
-    ) {
-        scope.launch {
-            val pinned =
-                withContext(Dispatchers.IO) {
-                    runCatching {
-                        // Pinning sets all of an app's shortcuts at once: keep the ones pinned already.
-                        val query = ShortcutQuery().setPackage(shortcut.ref.packageName).setQueryFlags(ShortcutQuery.FLAG_MATCH_PINNED)
-                        val ids = launcherApps.getShortcuts(query, shortcut.user).orEmpty().map { it.id }
-                        launcherApps.pinShortcuts(shortcut.ref.packageName, pinnedIds(ids, shortcut.ref.id), shortcut.user)
-                    }.onFailure { Log.w(TAG, "cannot pin shortcut ${shortcut.ref}", it) }
-                }
-            if (pinned.isFailure) return@launch
-            // The shortcut callback lists it in the drawer and draws its icon.
-            val profile = serialOf(shortcut.user)
-            onPinned(AndroidShortcut(shortcut.label, shortcut.ref, shortcut.user, profile, cloned(profile)))
-        }
-    }
-
-    /** Unpins [shortcut]: it leaves the drawer, and is gone unless its app keeps it for itself. */
-    fun remove(shortcut: AndroidShortcut) {
-        scope.launch {
-            withContext(Dispatchers.IO) {
-                runCatching {
-                    // Pinning sets all of an app's shortcuts at once: keep its others, also turned-off ones the drawer leaves out.
-                    val query = ShortcutQuery().setPackage(shortcut.ref.packageName).setQueryFlags(ShortcutQuery.FLAG_MATCH_PINNED)
-                    val others = launcherApps.getShortcuts(query, shortcut.user).orEmpty().map { it.id }.filter { it != shortcut.ref.id }
-                    launcherApps.pinShortcuts(shortcut.ref.packageName, others, shortcut.user)
-                }.onFailure { Log.w(TAG, "cannot remove shortcut ${shortcut.ref}", it) }
-            }
-            reload()
-        }
-    }
-
-    /** The icon of a shortcut an app asks to pin, as the drawer will show it; it isn't listed before it's pinned. Blocks: call off the main thread. */
-    fun iconOf(info: ShortcutInfo): ImageBitmap? =
-        runCatching {
-            val profile = serialOf(info.userHandle)
-            launcherApps.getShortcutIconDrawable(info, context.resources.displayMetrics.densityDpi)?.let { render(it, profile, cloned(profile)).first }
-        }.onFailure { Log.w(TAG, "cannot load the icon of ${info.id}", it) }
-            .getOrNull()
-
-    /** Lists shortcuts once this became the default home app, and drops them once it isn't anymore; checked as home shows. */
-    fun checkShortcutAccess() {
-        scope.launch {
-            if (withContext(Dispatchers.IO) { canListShortcuts() } != listsShortcuts) reload()
-        }
-    }
-
-    private fun canListShortcuts() = runCatching { launcherApps.hasShortcutHostPermission() }.getOrDefault(false)
-
     /** As in [AndroidApp.profile]. */
-    private fun serialOf(user: UserHandle): Long? = if (user == Process.myUserHandle()) null else userManager.getSerialNumberForUser(user)
+    internal fun serialOf(user: UserHandle): Long? = if (user == Process.myUserHandle()) null else userManager.getSerialNumberForUser(user)
 
     /**
      * Pauses the work profiles or turns them back on, like stock launchers' work apps switch.
@@ -465,7 +363,7 @@ class AndroidAppCatalog(
         }.onFailure { Log.w(TAG, "cannot uninstall ${app.component}", it) }
     }
 
-    private fun reload(evict: String? = null) {
+    internal fun reload(evict: String? = null) {
         loading?.cancel()
         loading =
             scope.launch {
@@ -628,7 +526,7 @@ class AndroidAppCatalog(
     }
 
     /** [d] at the drawer's size and its silhouette; from another [profile], marked as [addBadge] does, with the clone mark for a [clone]. */
-    private fun render(
+    internal fun render(
         d: Drawable,
         profile: Long?,
         clone: Boolean,
@@ -679,7 +577,7 @@ class AndroidAppCatalog(
     }
 
     companion object {
-        private const val TAG = "apps"
+        internal const val TAG = "apps"
 
         /** As apps are listed: by name, the owner's before another profile's. */
         private val shortcutOrder = compareBy<AndroidShortcut>({ it.label.lowercase() }, { it.profile != null })

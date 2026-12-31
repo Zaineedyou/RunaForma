@@ -1,5 +1,8 @@
 package com.bellatrixos.ui.home
 
+import com.bellatrixos.apps.offered
+import com.bellatrixos.apps.open
+import com.bellatrixos.apps.pin
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable

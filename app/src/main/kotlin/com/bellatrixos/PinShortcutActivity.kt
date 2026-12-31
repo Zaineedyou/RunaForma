@@ -7,6 +7,8 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import com.bellatrixos.ui.KeyIndicated
 import com.bellatrixos.ui.home.PinShortcutDialog
+import com.bellatrixos.apps.accept
+import com.bellatrixos.apps.iconOf
 import com.bellatrixos.apps.shortcutLabel
 import com.bellatrixos.system.AppLanguage
 
