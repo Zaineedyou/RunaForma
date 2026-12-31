@@ -33,7 +33,6 @@ import kotlin.concurrent.thread
 
 private const val TAG = "bootstrap"
 private const val NETWORK_TRIES = 3
-private const val FORK_CHECK_SECONDS = 30L
 private const val TARBALL_SPACE = 900_000_000L
 private const val SYSTEM_SPACE = 2_100_000_000L
 private const val CLIAMP_VERSION = "v2.3.0"
@@ -151,7 +150,7 @@ private class Step(
  */
 class Bootstrap(
     private val context: Context,
-    private val proot: Proot,
+    internal val proot: Proot,
     private val packages: Packages,
 ) {
     private val _state = MutableStateFlow<LinuxState>(LinuxState.Checking)
@@ -165,7 +164,7 @@ class Bootstrap(
     private val _updates = MutableStateFlow<JobState>(JobState.Idle)
     val updates = _updates.asStateFlow()
 
-    private val log = OutputTail(200)
+    internal val log = OutputTail(200)
     val distro: Distro get() = Distro.active
 
     init {
@@ -692,40 +691,12 @@ class Bootstrap(
     }
 
     /** Whether ALSA's PulseAudio plugin is in the guest, wherever its libraries are. */
-    private fun hasAlsaPulsePlugin() =
-        File(proot.rootfs, "usr/lib").walkTopDown().maxDepth(2).any { it.name == "libasound_module_pcm_pulse.so" }
-
-    /** ALSA apps (Cliamp) play through PulseAudio, so through the bridge to the phone. */
-    private fun installAlsaPulse() {
-        if (!hasAlsaPulsePlugin()) {
-            guest("xbps-install -Sy alsa-lib && { xbps-install -y alsa-plugins-pulseaudio || xbps-install -y alsa-plugins-pulse; }")
-            check(hasAlsaPulsePlugin()) { "ALSA's PulseAudio plugin isn't in the guest after installing it" }
-        }
-        writeAtomically(File(proot.rootfs, "etc/asound.conf"), ASOUND_CONF.toByteArray())
-    }
-
-    private fun checkForks() {
-        val process = proot.process("echo forks | cat").start()
-        val output = StringBuffer()
-        val reader = thread(isDaemon = true) { runCatching { process.inputStream.bufferedReader().forEachLine { output.appendLine(it) } } }
-        if (process.waitFor(FORK_CHECK_SECONDS, TimeUnit.SECONDS)) {
-            reader.join(1_000)
-            output.lines().forEach(log::add)
-            check(process.exitValue() == 0 && "forks" in output) { text(R.string.linux_error_cant_run, process.exitValue()) }
-            return
-        }
-        process.destroyForcibly()
-        proot.killAll()
-        log.add("a guest command that starts another one didn't finish in $FORK_CHECK_SECONDS s (kernel ${System.getProperty("os.version")})")
-        error(text(R.string.linux_error_kernel))
-    }
-
-    private fun text(
+    internal fun text(
         @StringRes id: Int,
         vararg args: Any,
     ) = context.getString(id, *args)
 
-    private fun guest(script: String) {
+    internal fun guest(script: String) {
         log.add("$ $script")
         val code = proot.run(script) { line -> if (log.add(line)) report(stage, step) }
         check(code == 0) { text(R.string.linux_error_command, script.take(60), code) }
