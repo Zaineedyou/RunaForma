@@ -55,10 +55,10 @@ import com.bellatrixos.ui.Palette
 import com.bellatrixos.widgets.lang.Builtins
 import com.bellatrixos.widgets.lang.Camera
 import com.bellatrixos.widgets.lang.Mesh
-import com.bellatrixos.widgets.lang.Meshes
 import com.bellatrixos.widgets.lang.Scene3d
 import com.bellatrixos.widgets.lang.Compiler
 import com.bellatrixos.widgets.lang.Env
+import com.bellatrixos.widgets.lang.Vec
 import com.bellatrixos.widgets.lang.Gradient
 import com.bellatrixos.widgets.lang.Lst
 import com.bellatrixos.widgets.lang.Null
@@ -744,7 +744,7 @@ private class Painter(
     ) {
         val named = NamedArgs(n.named, env)
         val s = kept.scene
-        val light = named["light"]?.let { Meshes.vec3(it, 0f, FloatArray(3)) } ?: DEFAULT_LIGHT
+        val light = named["light"]?.let { Vec.vec3(it, 0f, FloatArray(3)) } ?: DEFAULT_LIGHT
         s.begin(Camera.of(camera), width, height, light, named["ambient"]?.num()?.toFloat() ?: 0.35f, named["fog"]?.let { Builtins.argb(it, inst) })
         // Models are gathered, not drawn: nothing in here goes into runs of its own.
         keptInside = null
@@ -809,9 +809,9 @@ private class Painter(
         }
         s.add(
             mesh,
-            Meshes.vec3(named["at"], 0f, at),
-            Meshes.vec3(named["turn"], 0f, turn),
-            Meshes.vec3(named["scale"], 1f, scale3),
+            Vec.vec3(named["at"], 0f, at),
+            Vec.vec3(named["turn"], 0f, turn),
+            Vec.vec3(named["scale"], 1f, scale3),
             color,
             palette,
             named["ambient"]?.num()?.toFloat() ?: Float.NaN,
