@@ -21,9 +21,6 @@ import com.bellatrixos.linux.killTree
 import com.bellatrixos.system.AppLanguage
 import com.bellatrixos.ui.voice.Speaker
 import com.bellatrixos.ui.voice.Speech
-import com.bellatrixos.voice.VoiceSession.Companion.DOES
-import com.bellatrixos.voice.VoiceSession.Companion.SENTENCE
-import com.bellatrixos.voice.VoiceSession.Companion.spokenText
 import com.bellatrixos.voice.VoiceSession.Entry
 import java.io.File
 import java.util.concurrent.Executors

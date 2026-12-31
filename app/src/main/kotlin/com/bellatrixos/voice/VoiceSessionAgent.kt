@@ -22,10 +22,7 @@ import com.bellatrixos.system.AppLanguage
 import com.bellatrixos.ui.voice.Speaker
 import com.bellatrixos.ui.voice.Speech
 import com.bellatrixos.voice.VoiceSession.Approval
-import com.bellatrixos.voice.VoiceSession.Companion.IDLE_STOP_MS
-import com.bellatrixos.voice.VoiceSession.Companion.PROGRESS_MS
 import com.bellatrixos.voice.VoiceSession.Companion.TAG
-import com.bellatrixos.voice.VoiceSession.Companion.failure
 import com.bellatrixos.voice.VoiceSession.Entry
 import com.bellatrixos.voice.VoiceSession.Phase
 import java.io.File

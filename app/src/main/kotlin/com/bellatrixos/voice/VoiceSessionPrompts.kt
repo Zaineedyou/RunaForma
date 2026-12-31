@@ -21,10 +21,6 @@ import com.bellatrixos.linux.killTree
 import com.bellatrixos.system.AppLanguage
 import com.bellatrixos.ui.voice.Speaker
 import com.bellatrixos.ui.voice.Speech
-import com.bellatrixos.voice.VoiceSession.Companion.REMIND_EVERY
-import com.bellatrixos.voice.VoiceSession.Companion.TALKING_NOTE
-import com.bellatrixos.voice.VoiceSession.Companion.TYPING_NOTE
-import com.bellatrixos.voice.VoiceSession.Companion.VOICE_REMINDER
 import com.bellatrixos.voice.VoiceSession.Entry
 import com.bellatrixos.voice.VoiceSession.Phase
 import java.io.File
