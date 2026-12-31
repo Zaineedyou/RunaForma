@@ -445,80 +445,6 @@ class Runtime(
     fun remove() = removeLinux()
 
     /** Installs Linux in the background, with [agents]; progress shows in [Bootstrap.state] and the notification. */
-    fun installLinux(agents: List<Agent>) {
-        val target = Distro.chosen
-        if (target != Distro.active) {
-            // Next to the system that runs: it gets its own folder and state, which only a fresh start picks up.
-            // RunaForma keeps the pending distro in Distro itself; the selected agents are installed after the restart.
-            Distro.setNext(proot.filesDir, target)
-            restartLauncher(context, proot)
-            return
-        }
-        runLinux { bootstrap.install(agents.map { it.pkg }) }
-    }
-
-    /** Runs another installed system from the next start; restarts the launcher now, since all of Linux's state follows the system. */
-    fun switchLinux(distro: Distro) {
-        if (distro == Distro.active) return
-        Distro.setNext(proot.filesDir, distro)
-        restartLauncher(context, proot)
-    }
-
-    /** Continues a failed install, or a failed update of an installed system. */
-    fun retryLinux() = runLinux { bootstrap.run() }
-
-    /** Stops an install that hasn't completed, running or failed, and deletes what it downloaded and unpacked. */
-    fun cancelLinux() {
-        val install = linuxJob
-        if (!bootstrap.cancel()) return
-        linuxJob =
-            scope.launch {
-                install?.cancel()
-                withContext(Dispatchers.IO) { proot.killAll() }
-                install?.join()
-                bootstrap.remove()
-                setService(false)
-                onStateChanged()
-            }
-    }
-
-    /**
-     * Deletes Linux: its apps, agents, packages and home. Themes, widgets and
-     * the home screen stay; widgets that need Linux turn back into placeholders.
-     */
-    fun removeLinux() {
-        if (!bootstrap.isInstalled || linuxJob?.isActive == true) return
-        linuxJob =
-            scope.launch {
-                linux = false
-                launcherFont.forget()
-                widgets.linuxChanged(false)
-                audio.stop()
-                withContext(Dispatchers.IO) { proot.killAll() }
-                bootstrap.remove()
-                withContext(Dispatchers.IO) {
-                    updates.forget()
-                    agents.load()
-                }
-                gpu.turnOff()
-                linuxApps.clear()
-                setService(false)
-                onStateChanged()
-            }
-    }
-
-    /** Guest configs follow the theme and the installed agents; only while there is a guest. */
-    internal var guestSync: Job? = null
-    internal val guestSyncMutex = Mutex()
-
-    /** Whether the bridges and the Wayland server are up; they run until the process ends, even if Linux is removed. */
-    internal var servicesStarted = false
-
-    /** Turns GPU acceleration on (installing and checking the driver) or off, for Linux apps started from then on. */
-    fun setGpu(on: Boolean) {
-        if (!linux) return
-        if (on) scope.launch { gpu.turnOn() } else gpu.turnOff()
-    }
 
     /** Whether the Linux system is installed and running, so there are packages to check and update. */
     val linuxInstalled: Boolean get() = linux
@@ -551,6 +477,13 @@ class Runtime(
      * Launcher screens showing now: the home screen and Linux windows. Guest
      * helpers that only matter on screen (the /proc stand-ins) pause at zero.
      */
+/** Guest configs follow the theme and the installed agents; only while there is a guest. */
+    internal var guestSync: Job? = null
+    internal val guestSyncMutex = Mutex()
+
+/** Whether the bridges and the Wayland server are up; they run until the process ends, even if Linux is removed. */
+    internal var servicesStarted = false
+
     internal var screens = 0
 
     fun screenStarted() {

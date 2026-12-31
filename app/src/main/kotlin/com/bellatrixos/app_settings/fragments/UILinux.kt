@@ -14,6 +14,7 @@ import androidx.lifecycle.lifecycleScope
 import com.bellatrixos.App
 import com.bellatrixos.R
 import com.bellatrixos.Runtime
+import com.bellatrixos.setGpu
 import com.bellatrixos.linux.JobState
 import com.bellatrixos.linux.LinuxState
 import com.bellatrixos.linux.Stage

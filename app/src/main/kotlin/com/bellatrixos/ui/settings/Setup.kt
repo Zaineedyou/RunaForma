@@ -59,6 +59,7 @@ import com.bellatrixos.linux.Agent
 import com.bellatrixos.linux.Distro
 import androidx.compose.runtime.rememberCoroutineScope
 import com.bellatrixos.Runtime
+import com.bellatrixos.installLinux
 import com.bellatrixos.linux.LinuxState
 import com.bellatrixos.linux.Stage
 import com.bellatrixos.system.hasPermission
