@@ -154,7 +154,6 @@ import com.bellatrixos.ui.TextSize
 import com.bellatrixos.ui.card
 import com.bellatrixos.ui.home.MicIcon
 import com.bellatrixos.ui.home.VoiceIcon
-
 /**
  * The voice screen: a spoken conversation with a coding agent ([VoiceSession]). It listens as it opens; a tap on
  * the orb talks again or talks over the reply. The agent (a tap picks another) heads it; the orb shows what's
@@ -558,403 +557,6 @@ fun VoiceScreen(
     }
 }
 
-/**
- * The language Voice listens and reads aloud in, the voice it reads in and how fast: each pick plays a sample. The
- * languages are the text-to-speech engine's (and the launcher's), the voices its own for the language picked.
- */
-@Composable
-private fun VoiceSettings(
-    session: VoiceSession,
-    speaker: Speaker,
-    onDismiss: () -> Unit,
-) {
-    val context = LocalContext.current
-    val configuration = LocalConfiguration.current
-    val resources = LocalResources.current
-    // Again on each return: the phone's text-to-speech engine may have been changed, or a voice installed, meanwhile.
-    var returns by remember { mutableIntStateOf(0) }
-    LifecycleResumeEffect(Unit) {
-        speaker.warmUp()
-        returns++
-        onPauseOrDispose {}
-    }
-    // Read again once the engine is up (before, it can't say what it has) and on each return.
-    val ready = speaker.ready
-    val language = session.language
-    val launcher = configuration.locales[0]
-    val shown = language ?: launcher.language
-    val languages =
-        remember(ready, returns) {
-            (speaker.languages() + AppLanguage.supported.map { Locale.forLanguageTag(it).language })
-                .distinct()
-                .sortedBy { AppLanguage.name(it).lowercase(launcher) }
-        }
-    val voices = remember(ready, shown, returns) { speaker.voices(shown) }
-
-    /** A sentence in the language replies are read in: its own words when the launcher has them, else its name. */
-    fun sample() {
-        val locale = speaker.locale
-        val text = AppLanguage.stringIn(context, locale, R.string.voice_sample) ?: AppLanguage.name(locale.toLanguageTag())
-        speaker.stop()
-        speaker.speak(text)
-    }
-
-    fun use(
-        language: String? = session.language,
-        voice: String? = session.voice,
-        rate: Float = session.rate,
-    ) {
-        session.useVoice(language, voice, rate)
-        sample()
-    }
-
-    DialogFrame(onDismiss) {
-        BasicText(stringResource(R.string.voice_voice), style = Mono.copy(color = Palette.accent, fontSize = TextSize.Title))
-
-        var pickLanguage by remember { mutableStateOf(false) }
-        Setting(stringResource(R.string.voice_language)) {
-            Box {
-                Pick(if (language == null) stringResource(R.string.voice_language_launcher, AppLanguage.name(launcher.language)) else AppLanguage.name(language)) { pickLanguage = true }
-                if (pickLanguage) {
-                    ChoicePopup(
-                        options = listOf<String?>(null) + languages,
-                        selected = language,
-                        position = BelowAnchorStart,
-                        onDismiss = { pickLanguage = false },
-                        // Another language's voices are other voices.
-                        onPick = { use(language = it, voice = null) },
-                        label = { it?.let(AppLanguage::name) ?: resources.getString(R.string.voice_language_launcher, AppLanguage.name(launcher.language)) },
-                    )
-                }
-            }
-        }
-
-        if (voices.isNotEmpty()) {
-            var pickVoice by remember { mutableStateOf(false) }
-            // Numbered in each region: the engine's names (de-de-x-deb-local) say nothing to most. A voice and its
-            // online twin (de-de-x-deb-network) share the number.
-            val labels =
-                remember(voices) {
-                    val numbers = HashMap<String, Int>()
-                    val count = HashMap<String, Int>()
-                    voices.associate { v ->
-                        val region = v.locale.getDisplayCountry(launcher).ifEmpty { AppLanguage.name(v.locale.language) }
-                        val twin = region + "|" + v.name.substringAfter("-x-", v.name).substringBeforeLast('-')
-                        val n = numbers.getOrPut(twin) { (count[region] ?: 0).plus(1).also { count[region] = it } }
-                        v.name to (if (v.isNetworkConnectionRequired) "$region $n · ${resources.getString(R.string.voice_online)}" else "$region $n")
-                    }
-                }
-            val current = voices.firstOrNull { it.name == session.voice }
-            // With none picked, the one the engine chose, as the list names it; else its region, for a stand-in
-            // like Google's "de-DE-language" that the list leaves out.
-            val chosen =
-                remember(voices, current, session.language) {
-                    if (current != null) return@remember null
-                    val v = speaker.current() ?: return@remember null
-                    labels[v.name] ?: v.locale.getDisplayCountry(launcher).ifEmpty { null }
-                }
-            val default = chosen?.let { stringResource(R.string.voice_default_named, it) } ?: stringResource(R.string.voice_default)
-            Setting(stringResource(R.string.voice_voice)) {
-                Box {
-                    Pick(current?.let { labels[it.name] } ?: default) { pickVoice = true }
-                    if (pickVoice) {
-                        ChoicePopup(
-                            options = listOf<android.speech.tts.Voice?>(null) + voices,
-                            selected = current,
-                            position = BelowAnchorStart,
-                            onDismiss = { pickVoice = false },
-                            onPick = { use(voice = it?.name) },
-                            label = { v -> v?.let { labels[it.name] } ?: default },
-                            sublabel = { v -> v?.name.orEmpty() },
-                        )
-                    }
-                }
-            }
-        }
-
-        Setting(stringResource(R.string.voice_speed)) {
-            Row {
-                for (r in RATES) {
-                    Chip("${r.toString().removeSuffix(".0")}×", if (r == session.rate) Palette.accent else Palette.muted) { use(rate = r) }
-                }
-            }
-        }
-
-        if (!speaker.reads(speaker.locale)) {
-            BasicText(stringResource(R.string.voice_no_voice, AppLanguage.name(speaker.locale.language)), style = Mono.copy(color = Palette.red, fontSize = TextSize.Small))
-        }
-        // The engine, its voices' downloads and its own defaults. Back or a tap outside closes this.
-        BracketAction(stringResource(R.string.voice_tts_settings), Palette.accent) {
-            val settings = Intent("com.android.settings.TTS_SETTINGS").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            runCatching { context.startActivity(settings) }.onFailure { context.startActivity(Intent(Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
-        }
-    }
-}
-
-/** How fast replies can be read; 1 is the engine's normal speed. */
-private val RATES = listOf(0.8f, 1f, 1.25f, 1.5f)
-
-/** A setting in [VoiceSettings]: its name, and what it's set to. */
-@Composable
-private fun Setting(
-    name: String,
-    value: @Composable () -> Unit,
-) = Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-    BasicText(name, style = Mono.copy(color = Palette.muted, fontSize = TextSize.Small))
-    value()
-}
-
-/** What a setting is set to; a tap picks another. */
-@Composable
-private fun Pick(
-    text: String,
-    onClick: () -> Unit,
-) = BasicText(
-    "$text ▾",
-    Modifier.clip(LauncherStyle.shape(8.dp)).clickable(onClick = onClick).padding(vertical = 6.dp),
-    style = Mono.copy(color = Palette.foreground, fontSize = TextSize.Item),
-)
-
-/** The status line's room under the orb. */
-private val CAPTION = 28.dp
-
-/** The conversation's widest, its 16dp padding in: 560dp of text, as the approval card, a readable line on a tablet. */
-private val CONVERSATION = 592.dp
-
-/** One of the approval card's three answers, all the same size: [filled] for the one most taps want. */
-@Composable
-private fun RowScope.Answer(
-    label: String,
-    color: Color,
-    filled: Boolean = false,
-    onClick: () -> Unit,
-) = Box(
-    Modifier
-        .weight(1f)
-        .clip(LauncherStyle.shape(8.dp))
-        .then(if (filled) Modifier.background(color) else Modifier.border(1.dp, color.copy(alpha = 0.6f), LauncherStyle.shape(8.dp)))
-        .clickable(onClick = onClick)
-        .padding(vertical = 12.dp),
-    contentAlignment = Alignment.Center,
-) { BasicText(label, style = Mono.copy(color = if (filled) Palette.background else color)) }
-
-/** One line of the conversation. */
-@Composable
-private fun Message(
-    e: VoiceSession.Entry,
-    bitmaps: MutableMap<String, ImageBitmap>,
-    onImage: (String) -> Unit,
-) {
-    when (e.who) {
-        "you" ->
-            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) {
-                BasicText(
-                    e.text,
-                    Modifier.widthIn(max = 300.dp).clip(LauncherStyle.shape(14.dp)).background(Palette.surface).padding(horizontal = 12.dp, vertical = 8.dp),
-                    style = Mono.copy(color = Palette.foreground),
-                )
-            }
-        "note" -> BasicText("· " + e.text, Modifier.fillMaxWidth(), style = Mono.copy(color = Palette.muted, fontSize = TextSize.Small))
-        "image" -> {
-            val file = e.text.substringBefore('|')
-            val name = e.text.substringAfterLast('|').substringAfterLast('/')
-            val bitmap = rememberBitmap(file, 600, bitmaps)
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Box(Modifier.fillMaxWidth().heightIn(max = 260.dp).clip(LauncherStyle.shape(10.dp)).background(Palette.surface).clickable { onImage(file) }) {
-                    bitmap?.let { Image(it, name, Modifier.fillMaxWidth().heightIn(max = 260.dp), contentScale = ContentScale.Fit) }
-                        ?: Spacer(Modifier.height(120.dp))
-                }
-                BasicText(name, style = Mono.copy(color = Palette.muted, fontSize = TextSize.Small))
-            }
-        }
-        else -> BasicText(e.text.ifBlank { "…" }, Modifier.fillMaxWidth(), style = Mono.copy(color = Palette.foreground, fontSize = TextSize.Item))
-    }
-}
-
-private class OrbLoops(
-    val turn: State<Float>,
-    val breath: State<Float>,
-    val ripple: State<Float>,
-    val drift: State<Float>,
-)
-
-@Composable
-private fun orbLoops(): OrbLoops {
-    val loop = rememberInfiniteTransition(label = "orb")
-    return OrbLoops(
-        loop.animateFloat(0f, 360f, infiniteRepeatable(tween(1400, easing = LinearEasing)), label = "turn"),
-        loop.animateFloat(0f, 1f, infiniteRepeatable(tween(1600, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "breath"),
-        loop.animateFloat(0f, 1f, infiniteRepeatable(tween(2400, easing = LinearEasing)), label = "ripple"),
-        // One full turn in radians: the blobs' waves move at whole multiples of it, so the loop has no seam.
-        loop.animateFloat(0f, 2f * PI.toFloat(), infiniteRepeatable(tween(7000, easing = LinearEasing)), label = "drift"),
-    )
-}
-
-/** [c] turned round the colour wheel by [degrees]; a grey stays grey. */
-private fun hue(c: Color, degrees: Float): Color {
-    val hsv = FloatArray(3)
-    android.graphics.Color.colorToHSV(c.toArgb(), hsv)
-    hsv[0] = (hsv[0] + degrees + 360f) % 360f
-    return Color(android.graphics.Color.HSVToColor(hsv)).copy(alpha = c.alpha)
-}
-
-/** The points round a blob's edge, and their angles' cosines and sines: the same each frame, so worked out once. */
-private const val BLOB_POINTS = 96
-private val blobAngle = FloatArray(BLOB_POINTS) { it * 2f * PI.toFloat() / BLOB_POINTS }
-private val blobCos = FloatArray(BLOB_POINTS) { cos(blobAngle[it]) }
-private val blobSin = FloatArray(BLOB_POINTS) { sin(blobAngle[it]) }
-
-/** A circle of radius [r] round [c] whose edge rolls in two waves of [a] (a share of r), [k1] and [k2] crests round it. */
-private fun Path.blob(c: Offset, r: Float, a: Float, k1: Int, p1: Float, k2: Int, p2: Float) {
-    reset()
-    for (i in 0 until BLOB_POINTS) {
-        val t = blobAngle[i]
-        val d = r * (1f + a * (0.6f * sin(k1 * t + p1) + 0.4f * sin(k2 * t - p2)))
-        val x = c.x + d * blobCos[i]
-        val y = c.y + d * blobSin[i]
-        if (i == 0) moveTo(x, y) else lineTo(x, y)
-    }
-    close()
-}
-
-/** What's happening, as a shape: it follows your voice while listening, breathes while speaking, and is ringed while working. */
-@Composable
-private fun Orb(
-    session: VoiceSession,
-    speech: Speech,
-    speaking: Boolean,
-    pressed: Boolean,
-    modifier: Modifier,
-) {
-    val yellow = Palette.named("yellow") ?: Palette.accent
-    val waiting = session.approvals.isNotEmpty()
-    val color by animateColorAsState(
-        when {
-            speech.listening -> Palette.green
-            waiting -> Palette.red
-            // The theme's accent, unless it's the red of waiting for an OK or the green of listening.
-            speaking -> Palette.accent.takeIf { it != Palette.red && it != Palette.green } ?: Palette.named("blue") ?: Palette.accent
-            session.busy -> yellow
-            else -> Palette.muted
-        },
-        tween(300),
-        label = "color",
-    )
-    // The mic's level changes many times a second: it's followed here and read only as the orb is drawn,
-    // so listening doesn't compose the orb again for each one.
-    val speakingNow by rememberUpdatedState(speaking)
-    val sizeNow = {
-        when {
-            speech.listening -> 0.84f + 0.16f * speech.level
-            speakingNow -> 0.86f
-            session.approvals.isNotEmpty() -> 0.8f
-            session.busy -> 0.74f
-            else -> 0.7f
-        }
-    }
-    val size = remember { Animatable(sizeNow()) }
-    val level = remember { Animatable(0f) }
-    LaunchedEffect(session, speech) {
-        launch { snapshotFlow(sizeNow).collect { launch { size.animateTo(it, spring(dampingRatio = 0.6f, stiffness = Spring.StiffnessMediumLow)) } } }
-        snapshotFlow { if (speech.listening) speech.level else 0f }
-            .collect { launch { level.animateTo(it, spring(stiffness = Spring.StiffnessMediumLow)) } }
-    }
-    val working = session.busy && !waiting
-    val active = speech.listening || speaking || session.busy || waiting
-    // Idle it's a hollow ring; anything going on fills it.
-    val fill by animateFloatAsState(if (active) 1f else 0f, tween(450), label = "fill")
-    // How much its edge moves: livelier listening and speaking, calm while it works or waits, still when idle.
-    val wobble by animateFloatAsState(
-        when {
-            speech.listening -> 0.03f
-            speaking -> 0.035f
-            waiting || session.busy -> 0.02f
-            else -> 0f
-        },
-        tween(600),
-        label = "wobble",
-    )
-    // A finger on it: it gives a little and lights up at once, before the tap does anything.
-    val press by animateFloatAsState(if (pressed) 1f else 0f, spring(dampingRatio = 0.55f, stiffness = Spring.StiffnessMedium), label = "press")
-    // Only while one is drawn: idle, they'd wake the screen every frame for nothing.
-    val loops = if (working || speaking || waiting || speech.listening) orbLoops() else null
-    val shape = remember { Path() }
-    Canvas(modifier.graphicsLayer { scaleX = size.value * (1f - 0.07f * press); scaleY = size.value * (1f - 0.07f * press) }) {
-        val loud = level.value
-        val turn = loops?.turn?.value ?: 0f
-        val breath = loops?.breath?.value ?: 0f
-        val ripple = loops?.ripple?.value ?: 0f
-        val drift = loops?.drift?.value ?: 0f
-        val fill = max(fill, 0.45f * press)
-        val c = Offset(this.size.width / 2, this.size.height / 2)
-        val r = min(this.size.width, this.size.height) / 2 - 10.dp.toPx()
-        // Squeezed smaller than its margin (a short window, the keyboard up) there's nothing to draw, and a radial gradient of radius ≤ 0 throws.
-        if (r <= 0f) return@Canvas
-        val swell = if (speaking || waiting) breath else 0f
-        val core = r * 0.72f * (1f + 0.035f * swell)
-        val warm = hue(color, -32f)
-        val cool = hue(color, 32f)
-        // A soft light around it in its colours, brighter as it speaks or listens louder.
-        val glow = 0.06f + fill * (0.14f + 0.10f * swell + 0.16f * loud) + 0.10f * press
-        drawCircle(
-            Brush.radialGradient(0f to color.copy(alpha = glow), 0.5f to lerp(color, cool, 0.5f).copy(alpha = glow), 1f to Color.Transparent, center = c, radius = r),
-            r, c,
-        )
-        // Listening: rings leave the core and fade, stronger the louder you are.
-        if (speech.listening) {
-            for (k in 0..1) {
-                val p = (ripple + k * 0.5f) % 1f
-                val a = (1f - p) * (1f - p) * (0.25f + 0.55f * loud)
-                drawCircle(color.copy(alpha = a), core + (r - core) * p, c, style = Stroke(1.5.dp.toPx()))
-            }
-        }
-        if (fill > 0f) {
-            // Behind the core, two softer blobs a little round the colour wheel either way, rolling against each
-            // other and out past its edge: the core never quite sits still in its own light.
-            val a = wobble + 0.04f * loud
-            shape.blob(c, core * (1f + 0.6f * a), a * 1.4f, 2, drift * 2f, 3, drift)
-            drawPath(shape, Brush.radialGradient(listOf(warm, warm.copy(alpha = 0f)), c, core * 1.15f), alpha = 0.55f * fill)
-            shape.blob(c, core * (1f + 0.4f * a), a * 1.4f, 3, -drift, 2, drift * 3f)
-            drawPath(shape, Brush.radialGradient(listOf(cool, cool.copy(alpha = 0f)), c, core * 1.15f), alpha = 0.55f * fill)
-            // The core itself: lit from the top left, deeper towards the bottom right, its edge rolling gently.
-            shape.blob(c, core, a, 3, drift * 2f, 5, drift)
-            drawPath(
-                shape,
-                Brush.linearGradient(
-                    listOf(lerp(warm, Color.White, 0.3f), color, lerp(cool, Color.Black, 0.25f)),
-                    Offset(c.x - core * 0.7f, c.y - core), Offset(c.x + core * 0.7f, c.y + core),
-                ),
-                alpha = fill,
-            )
-            // A sheen near the top, like light on glass, and a fine bright rim.
-            // The blob filled with the sheen, not a clip to it: a clip to a path isn't anti-aliased on every GPU.
-            val spot = Offset(c.x - core * 0.3f, c.y - core * 0.45f)
-            drawPath(shape, Brush.radialGradient(listOf(Color.White.copy(alpha = 0.24f), Color.White.copy(alpha = 0f)), spot, core * 0.9f), alpha = fill)
-            drawPath(shape, Color.White.copy(alpha = 0.14f), alpha = fill, style = Stroke(1.dp.toPx()))
-        }
-        // Idle: a hollow ring, lit from the top like the core.
-        if (fill < 1f) {
-            drawCircle(color.copy(alpha = 0.05f * (1f - fill)), core, c)
-            drawCircle(
-                Brush.linearGradient(listOf(lerp(color, Color.White, 0.25f), color.copy(alpha = 0.45f)), Offset(c.x, c.y - core), Offset(c.x, c.y + core)),
-                core, c, alpha = 1f - fill, style = Stroke(1.5.dp.toPx()),
-            )
-        }
-        // Working: one comet circling just outside, its tail fading away.
-        if (working) {
-            val ring = r * 0.9f
-            rotate(turn, c) {
-                drawArc(
-                    // Starts past 0°, so the tail's round cap sits in the clear part, not where the sweep wraps to yellow.
-                    Brush.sweepGradient(0f to yellow.copy(alpha = 0f), 0.04f to yellow.copy(alpha = 0f), 0.72f to yellow, 0.75f to yellow, center = c),
-                    15f, 255f, false, Offset(c.x - ring, c.y - ring), Size(ring * 2, ring * 2),
-                    style = Stroke(2.5.dp.toPx(), cap = StrokeCap.Round),
-                )
-            }
-        }
-    }
-}
-
 @Composable
 private fun ImageViewer(
     path: String,
@@ -1020,7 +622,7 @@ private fun TopIcon(
 
 /** A small word in the top row that does something. */
 @Composable
-private fun Chip(
+internal fun Chip(
     text: String,
     color: Color,
     modifier: Modifier = Modifier,
@@ -1050,5 +652,38 @@ private fun Missing(
     Row {
         BracketAction(action, Palette.accent, onClick = onAction)
         instead?.let { (label, go) -> BracketAction(label, Palette.muted, onClick = go) }
+    }
+}
+
+/** One line of the conversation. */
+@Composable
+private fun Message(
+    e: VoiceSession.Entry,
+    bitmaps: MutableMap<String, ImageBitmap>,
+    onImage: (String) -> Unit,
+) {
+    when (e.who) {
+        "you" ->
+            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) {
+                BasicText(
+                    e.text,
+                    Modifier.widthIn(max = 300.dp).clip(LauncherStyle.shape(14.dp)).background(Palette.surface).padding(horizontal = 12.dp, vertical = 8.dp),
+                    style = Mono.copy(color = Palette.foreground),
+                )
+            }
+        "note" -> BasicText("· " + e.text, Modifier.fillMaxWidth(), style = Mono.copy(color = Palette.muted, fontSize = TextSize.Small))
+        "image" -> {
+            val file = e.text.substringBefore('|')
+            val name = e.text.substringAfterLast('|').substringAfterLast('/')
+            val bitmap = rememberBitmap(file, 600, bitmaps)
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Box(Modifier.fillMaxWidth().heightIn(max = 260.dp).clip(LauncherStyle.shape(10.dp)).background(Palette.surface).clickable { onImage(file) }) {
+                    bitmap?.let { Image(it, name, Modifier.fillMaxWidth().heightIn(max = 260.dp), contentScale = ContentScale.Fit) }
+                        ?: Spacer(Modifier.height(120.dp))
+                }
+                BasicText(name, style = Mono.copy(color = Palette.muted, fontSize = TextSize.Small))
+            }
+        }
+        else -> BasicText(e.text.ifBlank { "…" }, Modifier.fillMaxWidth(), style = Mono.copy(color = Palette.foreground, fontSize = TextSize.Item))
     }
 }
