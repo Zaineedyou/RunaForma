@@ -6,6 +6,8 @@ import com.bellatrixos.widgets.lang.Compiler.Ref
 import com.bellatrixos.widgets.lang.Compiler.Scope
 import java.util.Base64
 import kotlin.reflect.KMutableProperty0
+import com.bellatrixos.widgets.lang.Compiler.Companion.MAX_SCREEN_NODES
+import com.bellatrixos.widgets.lang.Compiler.Companion.MAX_ICON_CHARS
 
 /**
  * An app: the file is a screen of its own, opened from the app drawer, so its nodes are the screen's and

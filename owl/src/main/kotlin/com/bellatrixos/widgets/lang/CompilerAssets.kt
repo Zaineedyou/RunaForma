@@ -6,6 +6,7 @@ import com.bellatrixos.widgets.lang.Compiler.Ref
 import com.bellatrixos.widgets.lang.Compiler.Scope
 import java.util.Base64
 import kotlin.reflect.KMutableProperty0
+import com.bellatrixos.widgets.lang.Compiler.Companion.MAX_SHADER_TEXTS
 
 /**
  * An image src or a sound that is, or starts as, an https URL: it needs owl 8, and it's listed like

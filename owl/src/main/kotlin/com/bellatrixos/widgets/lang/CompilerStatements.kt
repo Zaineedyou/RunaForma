@@ -4,6 +4,8 @@ import com.bellatrixos.widgets.lang.Compiler.Ref
 import com.bellatrixos.widgets.lang.Compiler.Scope
 import java.util.Base64
 import kotlin.reflect.KMutableProperty0
+import com.bellatrixos.widgets.lang.Compiler.Companion.VALUE
+import com.bellatrixos.widgets.lang.Compiler.Companion.NUMBER
 
 internal fun Compiler.prop(
     p: Prop,

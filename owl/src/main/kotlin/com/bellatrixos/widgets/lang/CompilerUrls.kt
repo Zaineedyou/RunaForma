@@ -6,6 +6,8 @@ import com.bellatrixos.widgets.lang.Compiler.Ref
 import com.bellatrixos.widgets.lang.Compiler.Scope
 import java.util.Base64
 import kotlin.reflect.KMutableProperty0
+import com.bellatrixos.widgets.lang.Compiler.Companion.VALUE
+import com.bellatrixos.widgets.lang.Compiler.Companion.NUMBER
 
 /** The slot of the ws(...) source [e] names, or null when it isn't one. */
 internal fun Compiler.wsSlot(
