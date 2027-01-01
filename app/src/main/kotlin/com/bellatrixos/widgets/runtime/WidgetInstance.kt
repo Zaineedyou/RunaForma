@@ -345,28 +345,60 @@ class WidgetInstance(
             }
             return
         }
+        val key = args.firstOrNull().textOrNull()
+        if (actRefused(name, args, key)) return
+        if (name == "speech") return key?.let { services.speech(this, it) } ?: Unit
+        // Only this widget refreshes afterwards; the others keep their own intervals.
+        services.act(name, args) { refresh() }
+    }
+
+    /** The trigger and argument checks [act] runs before services.act; true when it reported and act returns. */
+    private fun actRefused(
+        name: String,
+        args: List<Value>,
+        key: String?,
+    ): Boolean {
         // An agent or an app opening on its own, from a timer or a fetched value, over whatever the user is doing: like
         // sound(...), a trigger does it only while the app or screen is open.
-        val key = args.firstOrNull().textOrNull()
-        if ((name == "ask" || name == "open" || (name == "calendar" && key == "open")) && inTrigger && !foreground()) return report("$name(...) in a trigger works only while the app or screen is open")
+        if ((name == "ask" || name == "open" || (name == "calendar" && key == "open")) && inTrigger && !foreground()) {
+            report("$name(...) in a trigger works only while the app or screen is open")
+            return true
+        }
         // Keys go to whatever window has the keyboard: only from a touch, never on a timer or a fetched value. Or from
         // what the user just said, to this widget's dictation a tap started: on said.final { typeText(value) }.
         if ((name == "pressKey" || name == "typeText" || name == "latch") && inTrigger && !byDictation) {
-            return report("$name(...) works in handlers like onPress, or in on said.final for what android.speech heard, not in another trigger")
+            report("$name(...) works in handlers like onPress, or in on said.final for what android.speech heard, not in another trigger")
+            return true
         }
-        if (name == "pickImages" && inTrigger) return report("pickImages() works in onTap, not in a trigger")
+        if (name == "pickImages" && inTrigger) {
+            report("pickImages() works in onTap, not in a trigger")
+            return true
+        }
         // A permission dialog, like the microphone's, only for a touch.
-        if (name in ASKS && key == "request" && inTrigger) return report("$name(\"request\") works in onTap, not in a trigger")
+        if (name in ASKS && key == "request" && inTrigger) {
+            report("$name(\"request\") works in onTap, not in a trigger")
+            return true
+        }
         // The microphone, like the keys, only from a touch; stopping it from anywhere.
-        if (name == "speech" && inTrigger && key !in SPEECH_ANYWHERE) return report("speech(\"$key\") works in onTap, not in a trigger")
-        if (name == "speech") return key?.let { services.speech(this, it) } ?: Unit
+        if (name == "speech" && inTrigger && key !in SPEECH_ANYWHERE) {
+            report("speech(\"$key\") works in onTap, not in a trigger")
+            return true
+        }
         // Names built from values, which the compiler couldn't check: say so rather than press nothing.
-        if (name == "pressKey" && key != null && KeyNames.combo(key) == null) return report("pressKey(\"$key\") names no key; ${KeyNames.help}")
-        if (name == "latch" && key != null && key !in KeyNames.latches) return report("latch(\"$key\"): latch takes ${KeyNames.latches.joinToString()}")
+        if (name == "pressKey" && key != null && KeyNames.combo(key) == null) {
+            report("pressKey(\"$key\") names no key; ${KeyNames.help}")
+            return true
+        }
+        if (name == "latch" && key != null && key !in KeyNames.latches) {
+            report("latch(\"$key\"): latch takes ${KeyNames.latches.joinToString()}")
+            return true
+        }
         val how = args.getOrNull(1).textOrNull()
-        if (name == "latch" && how != null && how !in KeyNames.hows) return report("latch's second value is ${KeyNames.hows.joinToString()}, not \"$how\"")
-        // Only this widget refreshes afterwards; the others keep their own intervals.
-        services.act(name, args) { refresh() }
+        if (name == "latch" && how != null && how !in KeyNames.hows) {
+            report("latch's second value is ${KeyNames.hows.joinToString()}, not \"$how\"")
+            return true
+        }
+        return false
     }
 
     /**
