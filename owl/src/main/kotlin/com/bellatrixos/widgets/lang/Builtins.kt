@@ -26,52 +26,6 @@ import kotlin.math.floor
 import kotlin.math.roundToLong
 import kotlin.random.Random
 
-class Args(
-    val args: List<Value>,
-    val host: Host?,
-) {
-    val size get() = args.size
-
-    operator fun get(i: Int): Value = args.getOrElse(i) { Null }
-
-    fun num(i: Int): Double = get(i).let { if (it is Num) it.v else it.num() ?: 0.0 }
-
-    fun num(
-        i: Int,
-        default: Double,
-    ): Double = if (i < args.size) get(i).let { if (it is Num) it.v else it.num() ?: default } else default
-
-    fun int(
-        i: Int,
-        default: Int,
-    ): Int = if (i < args.size) get(i).num()?.toInt() ?: default else default
-
-    fun str(i: Int): String = get(i).let { if (it == Null) "" else it.toString() }
-
-    fun list(i: Int): List<Value> =
-        when (val v = get(i)) {
-            is Lst -> v.items
-            is Obj -> v.fields.values.toList()
-            Null -> emptyList()
-            else -> listOf(v)
-        }
-
-    fun fn(i: Int): Fn = get(i) as? Fn ?: throw WidgetError("argument ${i + 1} must be a function like x => x.name")
-
-    fun tick(n: Int) = host?.budget?.tick(n)
-}
-
-class Builtin(
-    val min: Int,
-    val max: Int,
-    /** Can be folded at compile time when all arguments are constant. */
-    val pure: Boolean = true,
-    val impl: (Args) -> Value,
-) {
-    /** Null in, null out: formatting a value that hasn't loaded yet shows "…", not "0". */
-    fun strict() = Builtin(min, max, pure) { a -> if (a[0] == Null) Null else impl(a) }
-}
-
 object Builtins {
     /** Lists built by widgets are capped; commands can print a lot. */
     const val MAX_LIST = 1000
@@ -174,507 +128,375 @@ object Builtins {
 
     internal val compactUnits = listOf("", "k", "M", "B", "T")
 
-    fun interface Num1 {
-        fun of(x: Double): Double
-    }
-
-    fun interface Num2 {
-        fun of(
-            x: Double,
-            y: Double,
-        ): Double
-    }
-
-    fun interface Num3 {
-        fun of(
-            x: Double,
-            y: Double,
-            z: Double,
-        ): Double
-    }
-
-    /*
-     * Number built-ins as functions of doubles, by arity, for the compiler's
-     * fast path: for number arguments each gives exactly what its entry in
-     * [all] gives, or NaN, and NaN in always gives NaN out (see Ev.fast).
-     * min and max of several numbers the compiler does itself.
-     */
-    val numeric1: Map<String, Num1> =
-        mapOf(
-            "floor" to Num1 { floor(it) },
-            "ceil" to Num1 { Math.ceil(it) },
-            "abs" to Num1 { Math.abs(it) },
-            "sqrt" to Num1 { Math.sqrt(it) },
-            "sin" to Num1 { Math.sin(it) },
-            "cos" to Num1 { Math.cos(it) },
-            "tan" to Num1 { Math.tan(it) },
-            "rad" to Num1 { Math.toRadians(it) },
-            "deg" to Num1 { Math.toDegrees(it) },
-            "sign" to Num1 { Math.signum(it) },
-            "asin" to Num1 { Math.asin(it) },
-            "acos" to Num1 { Math.acos(it) },
-            // NaN can't round: the general path reports it.
-            "round" to Num1 { roundTo(it, 0) },
-        )
-
-    val numeric2: Map<String, Num2> =
-        mapOf(
-            // pow(NaN, 0) is 1.
-            "pow" to Num2 { x, y -> if (x.isNaN() || y.isNaN()) Double.NaN else Math.pow(x, y) },
-            "atan2" to Num2 { x, y -> Math.atan2(x, y) },
-            "round" to
-                Num2 { x, d -> if (x.isNaN() || d.isNaN()) Double.NaN else roundTo(x, d.toInt()) },
-        )
-
-    val numeric3: Map<String, Num3> =
-        mapOf(
-            "clamp" to Num3 { x, lo, hi -> if (x.isNaN() || lo.isNaN() || hi.isNaN()) Double.NaN else x.coerceIn(lo, hi.coerceAtLeast(lo)) },
-            "lerp" to Num3 { x, y, t -> x + (y - x) * t },
-        )
-
     val all: Map<String, Builtin> =
-        mapOf(
-            // numbers
-            "min" to Builtin(1, 16) { a -> (if (a.size == 1) a.list(0) else a.args).mapNotNull { it.num() }.minOrNull()?.let(::n) ?: Null },
-            "max" to Builtin(1, 16) { a -> (if (a.size == 1) a.list(0) else a.args).mapNotNull { it.num() }.maxOrNull()?.let(::n) ?: Null },
-            "clamp" to Builtin(3, 3) { a -> n(a.num(0).coerceIn(a.num(1), a.num(2).coerceAtLeast(a.num(1)))) },
-            "lerp" to Builtin(3, 3) { a -> n(a.num(0) + (a.num(1) - a.num(0)) * a.num(2)) },
-            "round" to
-                Builtin(1, 2) { a -> n(roundTo(a.num(0), a.int(1, 0)).also { require(!it.isNaN()) { "Cannot round NaN value." } }) }.strict(),
-            "floor" to math(::floor),
-            "ceil" to math(Math::ceil),
-            "abs" to math(Math::abs),
-            "sqrt" to math(Math::sqrt),
-            "sin" to math(Math::sin),
-            "cos" to math(Math::cos),
-            "tan" to math(Math::tan),
-            "rad" to math(Math::toRadians),
-            "deg" to math(Math::toDegrees),
-            "sign" to math(Math::signum),
-            // owl 9
-            "asin" to math(Math::asin),
-            "acos" to math(Math::acos),
-            "pow" to Builtin(2, 2) { a -> n(Math.pow(a.num(0), a.num(1))) }.strict(),
-            "atan2" to Builtin(2, 2) { a -> n(Math.atan2(a.num(0), a.num(1))) },
-            "num" to Builtin(1, 2) { a -> a[0].num()?.let(::n) ?: if (a.size > 1) a[1] else Null },
-            "int" to Builtin(1, 1) { a -> a[0].num()?.let { n(it.toLong().toDouble()) } ?: Null }.strict(),
-            // text
-            "str" to Builtin(1, 1) { a -> Str(a.str(0)) },
-            "len" to
-                Builtin(1, 1) { a ->
-                    n(
-                        when (val v = a[0]) {
-                            is Lst -> v.items.size
-                            is Obj -> v.fields.size
-                            is Str -> v.v.length
-                            else -> 0
-                        }.toDouble(),
-                    )
-                },
-            "trim" to Builtin(1, 1) { a -> Str(a.str(0).trim()) },
-            "upper" to Builtin(1, 1) { a -> Str(a.str(0).uppercase()) },
-            // owl 9: the first letter in capitals, the rest as it is.
-            "capitalize" to Builtin(1, 1) { a -> Str(a.str(0).replaceFirstChar { it.titlecase() }) }.strict(),
-            "lower" to Builtin(1, 1) { a -> Str(a.str(0).lowercase()) },
-            "lines" to Builtin(1, 1) { a -> lst(a.str(0).lines().filter { it.isNotBlank() }.map(::Str)) },
-            "words" to Builtin(1, 1) { a -> lst(a.str(0).trim().split(WHITESPACE).filter { it.isNotEmpty() }.map(::Str)) },
-            "split" to Builtin(2, 2) { a -> lst(a.str(0).split(a.str(1)).map(::Str)) },
-            "join" to
-                Builtin(1, 2) { a ->
-                    val sep = if (a.size > 1) a.str(1) else ""
-                    val out = StringBuilder()
-                    a.list(0).forEachIndexed { i, x ->
-                        if (i > 0) out.append(sep)
-                        out.append(if (x is Str) x.v else x.toString())
-                        checkText(out.length)
-                    }
-                    Str(out.toString())
-                },
-            "replace" to
-                Builtin(3, 3) { a ->
-                    val s = a.str(0)
-                    val from = a.str(1)
-                    val to = a.str(2)
-                    // "a" for every character of a long text multiplies it; an empty from
-                    // matches at every position, including both ends, which expands the most.
-                    if (from.isEmpty()) {
-                        val projected = s.length.toLong() + (s.length.toLong() + 1) * to.length
-                        checkText(projected.coerceAtMost(Int.MAX_VALUE.toLong()).toInt())
-                    } else if (to.length > from.length) {
-                        checkText(s.length / from.length * to.length + s.length)
-                    }
-                    Str(s.replace(from, to))
-                },
-            // owl 6: a value as one shell word, for commands put together while the widget runs.
-            "sh" to Builtin(1, 1) { a -> Str(shQuote(a[0].let { if (it == Null) "" else it.text() })) },
-            // owl 8: a value as one URL component, for http(...) URLs put together while the widget runs.
-            "enc" to Builtin(1, 1) { a -> Str(urlEncode(a[0].let { if (it == Null) "" else it.text() })) },
-            "startsWith" to Builtin(2, 2) { a -> bool(a.str(0).startsWith(a.str(1))) },
-            "endsWith" to Builtin(2, 2) { a -> bool(a.str(0).endsWith(a.str(1))) },
-            "contains" to
-                Builtin(2, 2) { a ->
-                    bool(
-                        when (val v = a[0]) {
-                            is Lst -> a[1] in v.items
-                            is Obj -> a.str(1) in v.fields
-                            else -> a.str(0).contains(a.str(1))
-                        },
-                    )
-                },
-            "sub" to
-                Builtin(2, 3) { a ->
-                    val s = a.str(0)
-                    val from = a.int(1, 0).let { if (it < 0) s.length + it else it }.coerceIn(0, s.length)
-                    val to = a.int(2, s.length).let { if (it < 0) s.length + it else it }.coerceIn(from, s.length)
-                    Str(s.substring(from, to))
-                },
-            // pad(s, n): left-pad to n characters; a negative n pads on the right.
-            "pad" to
-                Builtin(2, 3) { a ->
-                    // Capped: a width like a timestamp would allocate gigabytes.
-                    val w = a.int(1, 0).coerceIn(-MAX_LIST, MAX_LIST)
-                    val c = a.str(2).firstOrNull() ?: ' '
-                    Str(if (w >= 0) a.str(0).padStart(w, c) else a.str(0).padEnd(-w, c))
-                }.strict(),
-            "fixed" to Builtin(2, 2) { a -> Str(fixed(a.num(0), a.int(1, 0))) }.strict(),
-            "fmtBytes" to
-                Builtin(1, 1) { a ->
-                    var v = a.num(0)
-                    var unit = 0
-                    val units = listOf("B", "K", "M", "G", "T", "P")
-                    while (kotlin.math.abs(v) >= 1024 && unit < units.size - 1) {
-                        v /= 1024
-                        unit++
-                    }
-                    Str(if (unit == 0) "${v.toLong()}B" else fixed(v, if (v < 10) 1 else 0) + units[unit])
-                }.strict(),
-            "fmtDuration" to
-                Builtin(1, 1) { a ->
-                    val s = a.num(0).toLong().coerceAtLeast(0)
-                    val d = s / 86400
-                    val h = s % 86400 / 3600
-                    val m = s % 3600 / 60
-                    Str(
-                        when {
-                            d > 0 -> "${d}d ${h}h"
-                            h > 0 -> "${h}h ${m}m"
-                            m > 0 -> "${m}m ${s % 60}s"
-                            else -> "${s}s"
-                        },
-                    )
-                }.strict(),
-            // fmtTime(epochSeconds, "HH:mm"): java.time patterns in the phone's time zone; owl 9 takes a zone and a language too.
-            // NaN and infinity aren't times: null, as for a value still loading, rather than 1970's midnight.
-            "fmtTime" to Builtin(2, 4) { a -> if (!a.num(0).isFinite()) Null else Str(fmtTime(a.num(0), a.str(1), zone(a[2]), a.str(3))) }.strict(),
-            // owl 9: parseTime("2026-10-17T10:04:00Z") is Unix seconds, null if the text isn't a date.
-            // Not folded: a time without a date is today's, and one without a zone the phone's.
-            "parseTime" to Builtin(1, 3, pure = false) { a -> parseTime(a.str(0), a.str(1), zone(a[2])) }.strict(),
-            // owl 9: fmtAgo(t, now) is "5m", "3h", "2d"; now comes from a clock source, so it stays current.
-            "fmtAgo" to Builtin(2, 2) { a -> if (a[1] == Null) Null else Str(fmtAgo(a.num(1) - a.num(0))) }.strict(),
-            // owl 9: fmtNum(x, digits) or fmtNum(x, {digits, compact, sign}). Not folded: it's in the phone's language.
-            "fmtNum" to
-                Builtin(1, 2, pure = false) { a ->
-                    // NaN and infinity showed as 0.
-                    if (!a.num(0).isFinite()) return@Builtin Null
-                    when (val o = a[1]) {
-                        is Obj -> Str(fmtNum(a.num(0), o.fields["digits"]?.num()?.toInt(), o.fields["compact"]?.truthy == true, o.fields["sign"]?.truthy == true))
-                        Null -> Str(fmtNum(a.num(0), null, false, false))
-                        else -> Str(fmtNum(a.num(0), o.num()?.toInt() ?: throw WidgetError("fmtNum takes a number of digits or a map like {compact: true}"), false, false))
-                    }
-                }.strict(),
-            // weatherIcon(wttrCode, night?): omarchy's weather glyph; show it with font: icon.
-            "weatherIcon" to Builtin(1, 2) { a -> Str(weatherIcon(a.int(0, 0), a[1].truthy)) },
-            // match(s, regex): the groups of the first match (or the whole match), null if none.
-            "match" to
-                Builtin(2, 2) { a ->
-                    val text = a.str(0)
-                    matching(a.str(1), a.host?.budget) { r -> r.find(text)?.let { m -> if (m.groupValues.size > 1) lst(m.groupValues.drop(1).map(::Str)) else Str(m.value) } } ?: Null
-                },
-            "matchAll" to
-                Builtin(2, 2) { a ->
-                    val text = a.str(0)
-                    lst(matching(a.str(1), a.host?.budget) { r -> r.findAll(text).take(MAX_LIST).map { m -> if (m.groupValues.size > 1) Lst(m.groupValues.drop(1).map(::Str)) else Str(m.value) }.toList() })
-                },
-            "parseJson" to Builtin(1, 1) { a -> Json.parseOrText(a.str(0)) },
-            // Text as base64 and back; fromBase64 also reads base64url, with or without padding, and gives null for anything else.
-            "toBase64" to Builtin(1, 1) { a -> Str(Base64.getEncoder().encodeToString(a.str(0).toByteArray())) },
-            "fromBase64" to
-                Builtin(1, 1) { a ->
-                    val s = a.str(0).filterNot { it.isWhitespace() }.replace('-', '+').replace('_', '/').trimEnd('=')
-                    runCatching { Str(String(Base64.getDecoder().decode(s.padEnd((s.length + 3) / 4 * 4, '=')), Charsets.UTF_8)) }.getOrDefault(Null)
-                },
-            // lists
-            "range" to
-                Builtin(1, 3) { a ->
-                    val (from, to) = if (a.size == 1) 0.0 to a.num(0) else a.num(0) to a.num(1)
-                    val step = a.num(2, 1.0).takeIf { it != 0.0 } ?: 1.0
-                    val out = ArrayList<Value>()
-                    var x = from
-                    while ((step > 0 && x < to || step < 0 && x > to) && out.size < MAX_LIST) {
-                        out += n(x)
-                        x += step
-                    }
-                    Lst(out)
-                },
-            "map" to
-                Builtin(2, 2) { a ->
-                    val f = a.fn(1)
-                    val l = a.list(0)
-                    a.tick(l.size)
-                    lst(l.mapIndexed { i, v -> f.call(listOf(v, n(i.toDouble()))) })
-                },
-            "filter" to
-                Builtin(2, 2) { a ->
-                    val f = a.fn(1)
-                    val l = a.list(0)
-                    a.tick(l.size)
-                    lst(l.filterIndexed { i, v -> f.call(listOf(v, n(i.toDouble()))).truthy })
-                },
-            "find" to Builtin(2, 2) { a -> a.fn(1).let { f -> a.list(0).firstOrNull { f.call(listOf(it)).truthy } ?: Null } },
-            "any" to Builtin(2, 2) { a -> a.fn(1).let { f -> bool(a.list(0).any { f.call(listOf(it)).truthy }) } },
-            "all" to Builtin(2, 2) { a -> a.fn(1).let { f -> bool(a.list(0).all { f.call(listOf(it)).truthy }) } },
-            "count" to Builtin(1, 2) { a -> n(if (a.size > 1) a.fn(1).let { f -> a.list(0).count { f.call(listOf(it)).truthy } }.toDouble() else a.list(0).size.toDouble()) },
-            "sum" to Builtin(1, 2) { a -> n(if (a.size > 1) a.fn(1).let { f -> a.list(0).sumOf { f.call(listOf(it)).num() ?: 0.0 } } else a.list(0).sumOf { it.num() ?: 0.0 }) },
-            "avg" to
-                Builtin(1, 2) { a ->
-                    val l = a.list(0)
-                    val f = if (a.size > 1) a.fn(1) else null
-                    if (l.isEmpty()) Null else n(l.sumOf { (f?.call(listOf(it)) ?: it).num() ?: 0.0 } / l.size)
-                },
-            "sort" to Builtin(1, 1) { a -> lst(a.list(0).sortedWith(this@Builtins::compare)) },
-            "sortBy" to
-                Builtin(2, 2) { a ->
-                    val f = a.fn(1)
-                    val l = a.list(0)
-                    a.tick(l.size * 4)
-                    lst(l.map { it to f.call(listOf(it)) }.sortedWith { x, y -> compare(x.second, y.second) }.map { it.first })
-                },
-            "reverse" to Builtin(1, 1) { a -> lst(a.list(0).reversed()) },
-            "take" to Builtin(2, 2) { a -> a.int(1, 0).let { k -> if (a[0] is Str) Str(a.str(0).take(k.coerceAtLeast(0))) else lst(a.list(0).take(k.coerceAtLeast(0))) } },
-            "drop" to Builtin(2, 2) { a -> a.int(1, 0).let { k -> if (a[0] is Str) Str(a.str(0).drop(k.coerceAtLeast(0))) else lst(a.list(0).drop(k.coerceAtLeast(0))) } },
-            "first" to Builtin(1, 1) { a -> a.list(0).firstOrNull() ?: Null },
-            "last" to Builtin(1, 1) { a -> a.list(0).lastOrNull() ?: Null },
-            "indexOf" to Builtin(2, 2) { a -> n(a.list(0).indexOf(a[1]).toDouble()) },
-            "unique" to Builtin(1, 1) { a -> lst(a.list(0).distinct()) },
-            // owl 11: chunk(list, n), the list in lists of n, the last one shorter: rows of a grid built by hand.
-            "chunk" to
-                Builtin(2, 2) { a ->
-                    val l = a.list(0)
-                    a.tick(l.size)
-                    lst(l.chunked(a.int(1, 1).coerceAtLeast(1)) { Lst(it.toList()) })
-                },
-            // owl 11: the matches of a query best first, as the bar ranks apps: by a map's name (and alias), with its score as the boost.
-            "rank" to
-                Builtin(2, 2) { a ->
-                    val l = a.list(0)
-                    a.tick(l.size * 4)
-                    val ranked =
-                        rankMatches(
-                            l,
-                            a.str(1),
-                            name = { rankName(it) },
-                            boost = { ((rankField(it, "score")?.num() ?: 0.0) * 10).toInt() },
-                            alias = { rankAlias(it) },
-                        )
-                    lst(ranked.map { it.first })
-                },
-            // owl 11: whether Enter in the bar would open this match rather than ask the agent; the tiers stay the launcher's.
-            "strongMatch" to
-                Builtin(2, 2) { a ->
-                    val item = a.args[0]
-                    val q = a.str(1)
-                    val s = maxOf(matchScore(rankName(item), q), rankAlias(item)?.let { matchScore(it, q) } ?: 0)
-                    bool(isStrongMatch(s, q))
-                },
-            // flatten(list): one level of lists in lists; owl 9 takes how many levels.
-            "flatten" to
-                Builtin(1, 2) { a ->
-                    val l = a.list(0)
-                    a.tick(l.size)
-                    lst(flatten(l, a.int(1, 1).coerceAtMost(64)))
-                },
-            // owl 9: shuffle(list, seed) shuffles the same way for the same seed; shuffle(list) differently each time, so only in handlers.
-            "shuffle" to
-                Builtin(1, 2, pure = false) { a ->
-                    val l = a.list(0)
-                    a.tick(l.size)
-                    lst(shuffle(l, if (a.size > 1) seeded(a[1]) else Random.Default::nextDouble))
-                },
-            // random() in [0, 1), random(n) a whole number from 0 to n - 1, random(a, b) one from a to b. Only in handlers and a state's first value.
-            "random" to
-                Builtin(0, 2, pure = false) { a ->
-                    val r = Random.Default.nextDouble()
-                    when (a.size) {
-                        0 -> n(r)
-                        1 -> n(floor(r * floor(a.num(0)).coerceAtLeast(0.0)))
-                        else -> {
-                            val lo = Math.ceil(minOf(a.num(0), a.num(1)))
-                            val hi = floor(maxOf(a.num(0), a.num(1)))
-                            n(if (hi < lo) lo else lo + floor(r * (hi - lo + 1)))
-                        }
-                    }
-                },
-            // owl 16: lang(), the phone's language, like en or id; the compiler gives the language it compiled for.
-            "lang" to Builtin(0, 0) { Str(phoneLanguage()) },
-            // hash(values...): a number in [0, 1) that's always the same for the same values, for noise in lets and canvases.
-            "hash" to Builtin(1, 16) { a -> n(hash(a.args)) },
-            "keys" to Builtin(1, 1) { a -> (a[0] as? Obj)?.let { o -> lst(o.fields.keys.map(::Str)) } ?: Lst(emptyList()) },
-            "values" to Builtin(1, 1) { a -> (a[0] as? Obj)?.let { o -> lst(o.fields.values.toList()) } ?: Lst(emptyList()) },
-            "entries" to Builtin(1, 1) { a -> (a[0] as? Obj)?.let { lst(entriesOf(it)) } ?: Lst(emptyList()) },
-            "get" to Builtin(2, 3) { a -> member(a[0], a.str(1)).takeIf { it != Null } ?: a[2] },
-            // owl 9: set(list, i, v) and set(map, key, v) are copies with that one changed; remove(...) without it.
-            "set" to Builtin(3, 3) { a -> edited(a[0], a[1], a[2]) },
-            "remove" to Builtin(2, 2) { a -> edited(a[0], a[1], null) },
-            // owl 9: merge(a, b, ...) is the maps' fields together, a later map's winning.
-            "merge" to
-                Builtin(1, 16) { a ->
-                    val out = LinkedHashMap<String, Value>()
-                    a.args.forEach { (it as? Obj)?.let { o -> out.putAll(o.fields) } }
-                    Obj(out)
-                },
-            // owl 9: reduce(list, (total, x, i) => ..., start) folds a list into one value; scan gives every step of it.
-            "reduce" to
-                Builtin(3, 3) { a ->
-                    val f = a.fn(1)
-                    val l = a.list(0)
-                    a.tick(l.size)
-                    var acc = a[2]
-                    l.forEachIndexed { i, v -> acc = f.call(listOf(acc, v, n(i.toDouble()))) }
-                    acc
-                },
-            "scan" to
-                Builtin(3, 3) { a ->
-                    val f = a.fn(1)
-                    val l = a.list(0)
-                    a.tick(l.size)
-                    var acc = a[2]
-                    lst(l.mapIndexed { i, v -> f.call(listOf(acc, v, n(i.toDouble()))).also { acc = it } })
-                },
-            // owl 9: groupBy(list, x => x.day) is a map from each key to the items with it, in the order they came.
-            "groupBy" to
-                Builtin(2, 2) { a ->
-                    val f = a.fn(1)
-                    val l = a.list(0)
-                    a.tick(l.size)
-                    val out = LinkedHashMap<String, ArrayList<Value>>()
-                    l.forEach { v -> out.getOrPut(f.call(listOf(v)).toString()) { ArrayList() } += v }
-                    Obj(out.mapValues { Lst(it.value) })
-                },
-            // owl 9: JSON text, for a post body built by hand, a file or a command.
-            "toJson" to Builtin(1, 1) { a -> Str(Json.write(a[0], MAX_TEXT) ?: throw WidgetError("toJson takes numbers, text, lists and maps, not colors or functions")) },
-            // colors
-            "rgb" to Builtin(3, 4) { a -> rgb(a.num(0), a.num(1), a.num(2), a.num(3, 1.0)) },
-            "hsl" to Builtin(3, 4) { a -> hsl(a.num(0), a.num(1), a.num(2), a.num(3, 1.0)) },
-            "alpha" to
-                Builtin(2, 2) { a ->
-                    val c = color(a[0], a.host) ?: throw WidgetError("alpha() needs a color")
-                    c.copy(alpha = c.alpha * a.num(1).toFloat().coerceIn(0f, 1f))
-                },
-            "mix" to
-                Builtin(3, 3, pure = false) { a ->
-                    val x = argb(a[0], a.host) ?: throw WidgetError("mix() needs colors")
-                    val y = argb(a[1], a.host) ?: throw WidgetError("mix() needs colors")
-                    val t = a.num(2).coerceIn(0.0, 1.0)
-                    fun ch(shift: Int) = ((x ushr shift and 0xff) * (1 - t) + (y ushr shift and 0xff) * t + 0.5).toInt() shl shift
-                    Col(null, ch(24) or ch(16) or ch(8) or ch(0))
-                },
-            // animation specs, for `animate prop: spring()`
-            "spring" to Builtin(0, 2) { a -> Obj(mapOf("type" to Str("spring"), "damping" to n(a.num(0, 0.6)), "stiffness" to n(a.num(1, 300.0)))) },
-            "tween" to Builtin(0, 2) { a -> Obj(mapOf("type" to Str("tween"), "duration" to n(a.num(0, 0.3)), "easing" to Str(if (a.size > 1) a.str(1) else "ease"))) },
-            "linear" to Builtin(5, 5) { a -> gradient(false, a, 4) },
-            "radial" to Builtin(4, 4) { a -> gradient(true, a, 3) },
-        ) +
+        numberBuiltins + textBuiltins + listBuiltins + colorBuiltins +
             // owl 22: meshes for a Canvas scene, and the vector math of a 3D game.
             Meshes.builtins
 
-    /** `a.b` on objects, `list.0` on lists, `len` on anything. Missing is null, never an error. */
-    fun member(
-        v: Value,
-        name: String,
-    ): Value =
-        when (v) {
-            is Obj -> v.fields[name] ?: Null
-            is Lst -> name.toIntOrNull()?.let { v.items.getOrNull(if (it < 0) v.items.size + it else it) } ?: if (name == "length") Num(v.items.size.toDouble()) else Null
-            is Str -> if (name == "length") Num(v.v.length.toDouble()) else Null
-            else -> Null
-        }
+    private val numberBuiltins =
+        mapOf(
+        // numbers
+        "min" to Builtin(1, 16) { a -> (if (a.size == 1) a.list(0) else a.args).mapNotNull { it.num() }.minOrNull()?.let(::n) ?: Null },
+        "max" to Builtin(1, 16) { a -> (if (a.size == 1) a.list(0) else a.args).mapNotNull { it.num() }.maxOrNull()?.let(::n) ?: Null },
+        "clamp" to Builtin(3, 3) { a -> n(a.num(0).coerceIn(a.num(1), a.num(2).coerceAtLeast(a.num(1)))) },
+        "lerp" to Builtin(3, 3) { a -> n(a.num(0) + (a.num(1) - a.num(0)) * a.num(2)) },
+        "round" to
+            Builtin(1, 2) { a -> n(roundTo(a.num(0), a.int(1, 0)).also { require(!it.isNaN()) { "Cannot round NaN value." } }) }.strict(),
+        "floor" to math(::floor),
+        "ceil" to math(Math::ceil),
+        "abs" to math(Math::abs),
+        "sqrt" to math(Math::sqrt),
+        "sin" to math(Math::sin),
+        "cos" to math(Math::cos),
+        "tan" to math(Math::tan),
+        "rad" to math(Math::toRadians),
+        "deg" to math(Math::toDegrees),
+        "sign" to math(Math::signum),
+        // owl 9
+        "asin" to math(Math::asin),
+        "acos" to math(Math::acos),
+        "pow" to Builtin(2, 2) { a -> n(Math.pow(a.num(0), a.num(1))) }.strict(),
+        "atan2" to Builtin(2, 2) { a -> n(Math.atan2(a.num(0), a.num(1))) },
+        "num" to Builtin(1, 2) { a -> a[0].num()?.let(::n) ?: if (a.size > 1) a[1] else Null },
+        "int" to Builtin(1, 1) { a -> a[0].num()?.let { n(it.toLong().toDouble()) } ?: Null }.strict(),
+        )
 
-    fun index(
-        v: Value,
-        i: Value,
-    ): Value =
-        when (v) {
-            // Every xs[i] runs this: a Num index skips num()'s boxed Double?.
-            is Lst -> {
-                val k = if (i is Num) i.v.toInt() else i.num()?.toInt() ?: return Null
-                v.items.getOrNull(if (k < 0) v.items.size + k else k) ?: Null
-            }
-            is Obj -> v.fields[i.toString()] ?: Null
-            is Str -> i.num()?.toInt()?.let { v.v.getOrNull(if (it < 0) v.v.length + it else it)?.toString()?.let(::Str) } ?: Null
-            else -> Null
-        }
+    private val textBuiltins =
+        mapOf(
+        // text
+        "str" to Builtin(1, 1) { a -> Str(a.str(0)) },
+        "len" to
+            Builtin(1, 1) { a ->
+                n(
+                    when (val v = a[0]) {
+                        is Lst -> v.items.size
+                        is Obj -> v.fields.size
+                        is Str -> v.v.length
+                        else -> 0
+                    }.toDouble(),
+                )
+            },
+        "trim" to Builtin(1, 1) { a -> Str(a.str(0).trim()) },
+        "upper" to Builtin(1, 1) { a -> Str(a.str(0).uppercase()) },
+        // owl 9: the first letter in capitals, the rest as it is.
+        "capitalize" to Builtin(1, 1) { a -> Str(a.str(0).replaceFirstChar { it.titlecase() }) }.strict(),
+        "lower" to Builtin(1, 1) { a -> Str(a.str(0).lowercase()) },
+        "lines" to Builtin(1, 1) { a -> lst(a.str(0).lines().filter { it.isNotBlank() }.map(::Str)) },
+        "words" to Builtin(1, 1) { a -> lst(a.str(0).trim().split(WHITESPACE).filter { it.isNotEmpty() }.map(::Str)) },
+        "split" to Builtin(2, 2) { a -> lst(a.str(0).split(a.str(1)).map(::Str)) },
+        "join" to
+            Builtin(1, 2) { a ->
+                val sep = if (a.size > 1) a.str(1) else ""
+                val out = StringBuilder()
+                a.list(0).forEachIndexed { i, x ->
+                    if (i > 0) out.append(sep)
+                    out.append(if (x is Str) x.v else x.toString())
+                    checkText(out.length)
+                }
+                Str(out.toString())
+            },
+        "replace" to
+            Builtin(3, 3) { a ->
+                val s = a.str(0)
+                val from = a.str(1)
+                val to = a.str(2)
+                // "a" for every character of a long text multiplies it; an empty from
+                // matches at every position, including both ends, which expands the most.
+                if (from.isEmpty()) {
+                    val projected = s.length.toLong() + (s.length.toLong() + 1) * to.length
+                    checkText(projected.coerceAtMost(Int.MAX_VALUE.toLong()).toInt())
+                } else if (to.length > from.length) {
+                    checkText(s.length / from.length * to.length + s.length)
+                }
+                Str(s.replace(from, to))
+            },
+        // owl 6: a value as one shell word, for commands put together while the widget runs.
+        "sh" to Builtin(1, 1) { a -> Str(shQuote(a[0].let { if (it == Null) "" else it.text() })) },
+        // owl 8: a value as one URL component, for http(...) URLs put together while the widget runs.
+        "enc" to Builtin(1, 1) { a -> Str(urlEncode(a[0].let { if (it == Null) "" else it.text() })) },
+        "startsWith" to Builtin(2, 2) { a -> bool(a.str(0).startsWith(a.str(1))) },
+        "endsWith" to Builtin(2, 2) { a -> bool(a.str(0).endsWith(a.str(1))) },
+        "contains" to
+            Builtin(2, 2) { a ->
+                bool(
+                    when (val v = a[0]) {
+                        is Lst -> a[1] in v.items
+                        is Obj -> a.str(1) in v.fields
+                        else -> a.str(0).contains(a.str(1))
+                    },
+                )
+            },
+        "sub" to
+            Builtin(2, 3) { a ->
+                val s = a.str(0)
+                val from = a.int(1, 0).let { if (it < 0) s.length + it else it }.coerceIn(0, s.length)
+                val to = a.int(2, s.length).let { if (it < 0) s.length + it else it }.coerceIn(from, s.length)
+                Str(s.substring(from, to))
+            },
+        // pad(s, n): left-pad to n characters; a negative n pads on the right.
+        "pad" to
+            Builtin(2, 3) { a ->
+                // Capped: a width like a timestamp would allocate gigabytes.
+                val w = a.int(1, 0).coerceIn(-MAX_LIST, MAX_LIST)
+                val c = a.str(2).firstOrNull() ?: ' '
+                Str(if (w >= 0) a.str(0).padStart(w, c) else a.str(0).padEnd(-w, c))
+            }.strict(),
+        "fixed" to Builtin(2, 2) { a -> Str(fixed(a.num(0), a.int(1, 0))) }.strict(),
+        "fmtBytes" to
+            Builtin(1, 1) { a ->
+                var v = a.num(0)
+                var unit = 0
+                val units = listOf("B", "K", "M", "G", "T", "P")
+                while (kotlin.math.abs(v) >= 1024 && unit < units.size - 1) {
+                    v /= 1024
+                    unit++
+                }
+                Str(if (unit == 0) "${v.toLong()}B" else fixed(v, if (v < 10) 1 else 0) + units[unit])
+            }.strict(),
+        "fmtDuration" to
+            Builtin(1, 1) { a ->
+                val s = a.num(0).toLong().coerceAtLeast(0)
+                val d = s / 86400
+                val h = s % 86400 / 3600
+                val m = s % 3600 / 60
+                Str(
+                    when {
+                        d > 0 -> "${d}d ${h}h"
+                        h > 0 -> "${h}h ${m}m"
+                        m > 0 -> "${m}m ${s % 60}s"
+                        else -> "${s}s"
+                    },
+                )
+            }.strict(),
+        // fmtTime(epochSeconds, "HH:mm"): java.time patterns in the phone's time zone; owl 9 takes a zone and a language too.
+        // NaN and infinity aren't times: null, as for a value still loading, rather than 1970's midnight.
+        "fmtTime" to Builtin(2, 4) { a -> if (!a.num(0).isFinite()) Null else Str(fmtTime(a.num(0), a.str(1), zone(a[2]), a.str(3))) }.strict(),
+        // owl 9: parseTime("2026-10-17T10:04:00Z") is Unix seconds, null if the text isn't a date.
+        // Not folded: a time without a date is today's, and one without a zone the phone's.
+        "parseTime" to Builtin(1, 3, pure = false) { a -> parseTime(a.str(0), a.str(1), zone(a[2])) }.strict(),
+        // owl 9: fmtAgo(t, now) is "5m", "3h", "2d"; now comes from a clock source, so it stays current.
+        "fmtAgo" to Builtin(2, 2) { a -> if (a[1] == Null) Null else Str(fmtAgo(a.num(1) - a.num(0))) }.strict(),
+        // owl 9: fmtNum(x, digits) or fmtNum(x, {digits, compact, sign}). Not folded: it's in the phone's language.
+        "fmtNum" to
+            Builtin(1, 2, pure = false) { a ->
+                // NaN and infinity showed as 0.
+                if (!a.num(0).isFinite()) return@Builtin Null
+                when (val o = a[1]) {
+                    is Obj -> Str(fmtNum(a.num(0), o.fields["digits"]?.num()?.toInt(), o.fields["compact"]?.truthy == true, o.fields["sign"]?.truthy == true))
+                    Null -> Str(fmtNum(a.num(0), null, false, false))
+                    else -> Str(fmtNum(a.num(0), o.num()?.toInt() ?: throw WidgetError("fmtNum takes a number of digits or a map like {compact: true}"), false, false))
+                }
+            }.strict(),
+        // weatherIcon(wttrCode, night?): omarchy's weather glyph; show it with font: icon.
+        "weatherIcon" to Builtin(1, 2) { a -> Str(weatherIcon(a.int(0, 0), a[1].truthy)) },
+        // match(s, regex): the groups of the first match (or the whole match), null if none.
+        "match" to
+            Builtin(2, 2) { a ->
+                val text = a.str(0)
+                matching(a.str(1), a.host?.budget) { r -> r.find(text)?.let { m -> if (m.groupValues.size > 1) lst(m.groupValues.drop(1).map(::Str)) else Str(m.value) } } ?: Null
+            },
+        "matchAll" to
+            Builtin(2, 2) { a ->
+                val text = a.str(0)
+                lst(matching(a.str(1), a.host?.budget) { r -> r.findAll(text).take(MAX_LIST).map { m -> if (m.groupValues.size > 1) Lst(m.groupValues.drop(1).map(::Str)) else Str(m.value) }.toList() })
+            },
+        "parseJson" to Builtin(1, 1) { a -> Json.parseOrText(a.str(0)) },
+        // Text as base64 and back; fromBase64 also reads base64url, with or without padding, and gives null for anything else.
+        "toBase64" to Builtin(1, 1) { a -> Str(Base64.getEncoder().encodeToString(a.str(0).toByteArray())) },
+        "fromBase64" to
+            Builtin(1, 1) { a ->
+                val s = a.str(0).filterNot { it.isWhitespace() }.replace('-', '+').replace('_', '/').trimEnd('=')
+                runCatching { Str(String(Base64.getDecoder().decode(s.padEnd((s.length + 3) / 4 * 4, '=')), Charsets.UTF_8)) }.getOrDefault(Null)
+            },
+        )
 
-    fun binary(
-        op: String,
-        a: Value,
-        b: Value,
-    ): Value = operator(op)(a, b)
-
-    /**
-     * The function for a binary operator, looked up once at compile time
-     * rather than by name on every evaluation. Two numbers take a fast path
-     * that doesn't box through [num]'s Double?.
-     */
-    fun operator(op: String): (Value, Value) -> Value =
-        when (op) {
-            "+" -> { a, b ->
-                when {
-                    a is Num && b is Num -> Num(a.v + b.v)
-                    a is Lst && b is Lst -> lst(a.items + b.items)
-                    // Strings join as written ("- " + x keeps its space); only other values are formatted.
-                    a is Str || b is Str -> {
-                        val x = if (a is Str) a.v else a.text()
-                        val y = if (b is Str) b.v else b.text()
-                        checkText(x.length + y.length)
-                        Str(x + y)
-                    }
+    private val listBuiltins =
+        mapOf(
+        // lists
+        "range" to
+            Builtin(1, 3) { a ->
+                val (from, to) = if (a.size == 1) 0.0 to a.num(0) else a.num(0) to a.num(1)
+                val step = a.num(2, 1.0).takeIf { it != 0.0 } ?: 1.0
+                val out = ArrayList<Value>()
+                var x = from
+                while ((step > 0 && x < to || step < 0 && x > to) && out.size < MAX_LIST) {
+                    out += n(x)
+                    x += step
+                }
+                Lst(out)
+            },
+        "map" to
+            Builtin(2, 2) { a ->
+                val f = a.fn(1)
+                val l = a.list(0)
+                a.tick(l.size)
+                lst(l.mapIndexed { i, v -> f.call(listOf(v, n(i.toDouble()))) })
+            },
+        "filter" to
+            Builtin(2, 2) { a ->
+                val f = a.fn(1)
+                val l = a.list(0)
+                a.tick(l.size)
+                lst(l.filterIndexed { i, v -> f.call(listOf(v, n(i.toDouble()))).truthy })
+            },
+        "find" to Builtin(2, 2) { a -> a.fn(1).let { f -> a.list(0).firstOrNull { f.call(listOf(it)).truthy } ?: Null } },
+        "any" to Builtin(2, 2) { a -> a.fn(1).let { f -> bool(a.list(0).any { f.call(listOf(it)).truthy }) } },
+        "all" to Builtin(2, 2) { a -> a.fn(1).let { f -> bool(a.list(0).all { f.call(listOf(it)).truthy }) } },
+        "count" to Builtin(1, 2) { a -> n(if (a.size > 1) a.fn(1).let { f -> a.list(0).count { f.call(listOf(it)).truthy } }.toDouble() else a.list(0).size.toDouble()) },
+        "sum" to Builtin(1, 2) { a -> n(if (a.size > 1) a.fn(1).let { f -> a.list(0).sumOf { f.call(listOf(it)).num() ?: 0.0 } } else a.list(0).sumOf { it.num() ?: 0.0 }) },
+        "avg" to
+            Builtin(1, 2) { a ->
+                val l = a.list(0)
+                val f = if (a.size > 1) a.fn(1) else null
+                if (l.isEmpty()) Null else n(l.sumOf { (f?.call(listOf(it)) ?: it).num() ?: 0.0 } / l.size)
+            },
+        "sort" to Builtin(1, 1) { a -> lst(a.list(0).sortedWith(this@Builtins::compare)) },
+        "sortBy" to
+            Builtin(2, 2) { a ->
+                val f = a.fn(1)
+                val l = a.list(0)
+                a.tick(l.size * 4)
+                lst(l.map { it to f.call(listOf(it)) }.sortedWith { x, y -> compare(x.second, y.second) }.map { it.first })
+            },
+        "reverse" to Builtin(1, 1) { a -> lst(a.list(0).reversed()) },
+        "take" to Builtin(2, 2) { a -> a.int(1, 0).let { k -> if (a[0] is Str) Str(a.str(0).take(k.coerceAtLeast(0))) else lst(a.list(0).take(k.coerceAtLeast(0))) } },
+        "drop" to Builtin(2, 2) { a -> a.int(1, 0).let { k -> if (a[0] is Str) Str(a.str(0).drop(k.coerceAtLeast(0))) else lst(a.list(0).drop(k.coerceAtLeast(0))) } },
+        "first" to Builtin(1, 1) { a -> a.list(0).firstOrNull() ?: Null },
+        "last" to Builtin(1, 1) { a -> a.list(0).lastOrNull() ?: Null },
+        "indexOf" to Builtin(2, 2) { a -> n(a.list(0).indexOf(a[1]).toDouble()) },
+        "unique" to Builtin(1, 1) { a -> lst(a.list(0).distinct()) },
+        // owl 11: chunk(list, n), the list in lists of n, the last one shorter: rows of a grid built by hand.
+        "chunk" to
+            Builtin(2, 2) { a ->
+                val l = a.list(0)
+                a.tick(l.size)
+                lst(l.chunked(a.int(1, 1).coerceAtLeast(1)) { Lst(it.toList()) })
+            },
+        // owl 11: the matches of a query best first, as the bar ranks apps: by a map's name (and alias), with its score as the boost.
+        "rank" to
+            Builtin(2, 2) { a ->
+                val l = a.list(0)
+                a.tick(l.size * 4)
+                val ranked =
+                    rankMatches(
+                        l,
+                        a.str(1),
+                        name = { rankName(it) },
+                        boost = { ((rankField(it, "score")?.num() ?: 0.0) * 10).toInt() },
+                        alias = { rankAlias(it) },
+                    )
+                lst(ranked.map { it.first })
+            },
+        // owl 11: whether Enter in the bar would open this match rather than ask the agent; the tiers stay the launcher's.
+        "strongMatch" to
+            Builtin(2, 2) { a ->
+                val item = a.args[0]
+                val q = a.str(1)
+                val s = maxOf(matchScore(rankName(item), q), rankAlias(item)?.let { matchScore(it, q) } ?: 0)
+                bool(isStrongMatch(s, q))
+            },
+        // flatten(list): one level of lists in lists; owl 9 takes how many levels.
+        "flatten" to
+            Builtin(1, 2) { a ->
+                val l = a.list(0)
+                a.tick(l.size)
+                lst(flatten(l, a.int(1, 1).coerceAtMost(64)))
+            },
+        // owl 9: shuffle(list, seed) shuffles the same way for the same seed; shuffle(list) differently each time, so only in handlers.
+        "shuffle" to
+            Builtin(1, 2, pure = false) { a ->
+                val l = a.list(0)
+                a.tick(l.size)
+                lst(shuffle(l, if (a.size > 1) seeded(a[1]) else Random.Default::nextDouble))
+            },
+        // random() in [0, 1), random(n) a whole number from 0 to n - 1, random(a, b) one from a to b. Only in handlers and a state's first value.
+        "random" to
+            Builtin(0, 2, pure = false) { a ->
+                val r = Random.Default.nextDouble()
+                when (a.size) {
+                    0 -> n(r)
+                    1 -> n(floor(r * floor(a.num(0)).coerceAtLeast(0.0)))
                     else -> {
-                        val x = a.num()
-                        val y = b.num()
-                        if (x != null && y != null) Num(x + y) else Null
+                        val lo = Math.ceil(minOf(a.num(0), a.num(1)))
+                        val hi = floor(maxOf(a.num(0), a.num(1)))
+                        n(if (hi < lo) lo else lo + floor(r * (hi - lo + 1)))
                     }
                 }
-            }
-            "-" -> arithmetic { x, y -> x - y }
-            "*" -> arithmetic { x, y -> x * y }
-            "/" -> arithmetic { x, y -> if (y == 0.0) 0.0 else x / y }
-            "%" -> arithmetic { x, y -> if (y == 0.0) 0.0 else ((x % y) + y) % y }
-            "==" -> { a, b -> bool(equal(a, b)) }
-            "!=" -> { a, b -> bool(!equal(a, b)) }
-            "<" -> comparison { it < 0 }
-            "<=" -> comparison { it <= 0 }
-            ">" -> comparison { it > 0 }
-            ">=" -> comparison { it >= 0 }
-            else -> throw WidgetError("unknown operator $op")
-        }
+            },
+        // owl 16: lang(), the phone's language, like en or id; the compiler gives the language it compiled for.
+        "lang" to Builtin(0, 0) { Str(phoneLanguage()) },
+        // hash(values...): a number in [0, 1) that's always the same for the same values, for noise in lets and canvases.
+        "hash" to Builtin(1, 16) { a -> n(hash(a.args)) },
+        "keys" to Builtin(1, 1) { a -> (a[0] as? Obj)?.let { o -> lst(o.fields.keys.map(::Str)) } ?: Lst(emptyList()) },
+        "values" to Builtin(1, 1) { a -> (a[0] as? Obj)?.let { o -> lst(o.fields.values.toList()) } ?: Lst(emptyList()) },
+        "entries" to Builtin(1, 1) { a -> (a[0] as? Obj)?.let { lst(entriesOf(it)) } ?: Lst(emptyList()) },
+        "get" to Builtin(2, 3) { a -> member(a[0], a.str(1)).takeIf { it != Null } ?: a[2] },
+        // owl 9: set(list, i, v) and set(map, key, v) are copies with that one changed; remove(...) without it.
+        "set" to Builtin(3, 3) { a -> edited(a[0], a[1], a[2]) },
+        "remove" to Builtin(2, 2) { a -> edited(a[0], a[1], null) },
+        // owl 9: merge(a, b, ...) is the maps' fields together, a later map's winning.
+        "merge" to
+            Builtin(1, 16) { a ->
+                val out = LinkedHashMap<String, Value>()
+                a.args.forEach { (it as? Obj)?.let { o -> out.putAll(o.fields) } }
+                Obj(out)
+            },
+        // owl 9: reduce(list, (total, x, i) => ..., start) folds a list into one value; scan gives every step of it.
+        "reduce" to
+            Builtin(3, 3) { a ->
+                val f = a.fn(1)
+                val l = a.list(0)
+                a.tick(l.size)
+                var acc = a[2]
+                l.forEachIndexed { i, v -> acc = f.call(listOf(acc, v, n(i.toDouble()))) }
+                acc
+            },
+        "scan" to
+            Builtin(3, 3) { a ->
+                val f = a.fn(1)
+                val l = a.list(0)
+                a.tick(l.size)
+                var acc = a[2]
+                lst(l.mapIndexed { i, v -> f.call(listOf(acc, v, n(i.toDouble()))).also { acc = it } })
+            },
+        // owl 9: groupBy(list, x => x.day) is a map from each key to the items with it, in the order they came.
+        "groupBy" to
+            Builtin(2, 2) { a ->
+                val f = a.fn(1)
+                val l = a.list(0)
+                a.tick(l.size)
+                val out = LinkedHashMap<String, ArrayList<Value>>()
+                l.forEach { v -> out.getOrPut(f.call(listOf(v)).toString()) { ArrayList() } += v }
+                Obj(out.mapValues { Lst(it.value) })
+            },
+        // owl 9: JSON text, for a post body built by hand, a file or a command.
+        "toJson" to Builtin(1, 1) { a -> Str(Json.write(a[0], MAX_TEXT) ?: throw WidgetError("toJson takes numbers, text, lists and maps, not colors or functions")) },
+        )
+
+    private val colorBuiltins =
+        mapOf(
+        // colors
+        "rgb" to Builtin(3, 4) { a -> rgb(a.num(0), a.num(1), a.num(2), a.num(3, 1.0)) },
+        "hsl" to Builtin(3, 4) { a -> hsl(a.num(0), a.num(1), a.num(2), a.num(3, 1.0)) },
+        "alpha" to
+            Builtin(2, 2) { a ->
+                val c = color(a[0], a.host) ?: throw WidgetError("alpha() needs a color")
+                c.copy(alpha = c.alpha * a.num(1).toFloat().coerceIn(0f, 1f))
+            },
+        "mix" to
+            Builtin(3, 3, pure = false) { a ->
+                val x = argb(a[0], a.host) ?: throw WidgetError("mix() needs colors")
+                val y = argb(a[1], a.host) ?: throw WidgetError("mix() needs colors")
+                val t = a.num(2).coerceIn(0.0, 1.0)
+                fun ch(shift: Int) = ((x ushr shift and 0xff) * (1 - t) + (y ushr shift and 0xff) * t + 0.5).toInt() shl shift
+                Col(null, ch(24) or ch(16) or ch(8) or ch(0))
+            },
+        // animation specs, for `animate prop: spring()`
+        "spring" to Builtin(0, 2) { a -> Obj(mapOf("type" to Str("spring"), "damping" to n(a.num(0, 0.6)), "stiffness" to n(a.num(1, 300.0)))) },
+        "tween" to Builtin(0, 2) { a -> Obj(mapOf("type" to Str("tween"), "duration" to n(a.num(0, 0.3)), "easing" to Str(if (a.size > 1) a.str(1) else "ease"))) },
+        "linear" to Builtin(5, 5) { a -> gradient(false, a, 4) },
+        "radial" to Builtin(4, 4) { a -> gradient(true, a, 3) },
+        )
 
 }
 
-// rank() and strongMatch() read a map by its name and alias, as the bar reads apps; a text matches as it is.
-internal fun rankField(
-    v: Value,
-    name: String,
-) = (v as? Obj)?.fields?.get(name)
-
-internal fun rankName(v: Value) = (if (v is Obj) rankField(v, "name") else v).textOrNull().orEmpty()
-
-internal fun rankAlias(v: Value) = rankField(v, "alias").textOrNull()
-
-/** [s] in single quotes, each `'` in it closed, escaped and reopened: bash reads it back as one word, exactly [s]. */
-fun shQuote(s: String) = "'" + s.replace("'", "'\\''") + "'"
-
-/** [s] as one URL component, spaces as %20: what enc(...) gives. */
-fun urlEncode(s: String): String = URLEncoder.encode(s, "UTF-8").replace("+", "%20")
-
-/** The phone's language as strings and lang() name it: its code, like en or id (Java's older in for Indonesian is id here). */
-fun phoneLanguage(): String = Locale.getDefault().toLanguageTag().substringBefore('-').lowercase()
