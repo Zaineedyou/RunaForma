@@ -342,84 +342,6 @@ internal fun MainActivity.setUpDesktop(bundle: Bundle?) {
     applySystemWallpaper()
 }
 
-private fun MainActivity.enableHighRefreshRate() {
-    window.setFlags(WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED, WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED)
-    window.attributes = window.attributes.apply { preferredRefreshRate = 90f }
-    // One runtime owns Linux for this process, for both the classic grid and the OWL layout.
-    (application as App).runtime.start()
-
-    s1 = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { _ ->
-        val ctx = this@enableHighRefreshRate.W
-        if (ctx != null) {
-            try {
-                val cls = Class.forName("androidx.profileinstaller.b")
-                val m = cls.getMethod("b", Context::class.java, Int::class.javaPrimitiveType)
-                m.invoke(null, ctx, 10)
-            } catch (_: Throwable) {
-            }
-        }
-        AppExecutors.c().postDelayed({}, 880L)
-    }
-    k1 = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
-        val callback = WidgetManager.f4828a
-        callback?.a(result.resultCode)
-    }
-
-    this.W = this
-    Themes.f4891a = SharedPrefs.f4755a?.getString("system_primary_color", null)
-}
-
-private fun MainActivity.bindDesktopViews() {
-    this.l0 = this.f0?.findViewById(R.id.insetBgTop)
-    this.m0 = this.f0?.findViewById(R.id.insetBgBottom)
-    this.n0 = this.f0?.findViewById(R.id.insetBgLeft)
-    this.o0 = this.f0?.findViewById(R.id.insetBgRight)
-    this.a0 = supportFragmentManager
-    this.Z = findViewById(R.id.context_pos)
-    this.U = findViewById(R.id.overlay)
-    this.r0 = findViewById(R.id.taskBar)
-    this.X0 = findViewById(R.id.taskBarBlur)
-    this.u0 = findViewById(R.id.taskBarAppList)
-    this.A0 = findViewById(R.id.taskBarList)
-    this.L0 = findViewById(R.id.startMenuBg)
-    this.H0 = findViewById(R.id.startMenuBehavior)
-    this.v0 = findViewById(R.id.btnStartMenu)
-    this.D0 = findViewById(R.id.startMenuApps)
-    this.K0 = findViewById(R.id.startMenuSuggestedApps)
-    this.P0 = findViewById(R.id.startMenuUser)
-    this.E0 = findViewById(R.id.startMenuSearch)
-    this.I0 = findViewById(R.id.startMenuLayout)
-    this.q0 = findViewById(R.id.desktop_icons)
-    this.S0 = StartMenuViews(this.L0!!)
-    AccentTheme.applyTaskbar(this.r0)
-    AccentTheme.applyDrawer(
-        this.L0,
-        this.L0?.findViewById(R.id.startMenuSearchBG),
-        this.L0?.findViewById(R.id.startMenuFooter),
-    )
-    this.Y0 = findViewById(R.id.startmenu_btn_sort)
-    this.d1 = findViewById(R.id.startmenu_btn_type)
-    this.O0 = findViewById(R.id.start_menu_progress)
-    this.a1 = findViewById(R.id.searchAppAppIcon)
-    this.b1 = findViewById(R.id.searchAppAppName)
-    this.c1 = findViewById(R.id.searchAppResultType)
-    this.V0 = findViewById(R.id.searchAppUiOpen)
-    this.W0 = findViewById(R.id.searchAppUiSettings)
-    if (this.V == 2) {
-        this.F0 = findViewById(R.id.btn_more_icons)
-        this.Q0 = findViewById(R.id.btn_action_center)
-        this.G0 = findViewById(R.id.btn_calendar)
-        this.w0 = findViewById(R.id.btn_startMenu_widget)
-        this.B0 = findViewById(R.id.taskbar_actions)
-        this.x0 = findViewById(R.id.tray_wifi)
-        this.y0 = findViewById(R.id.tray_volume)
-        this.z0 = findViewById(R.id.tray_battery)
-    }
-    // Declarative OWL skins live on the native views above, under one runtime. They do not replace home.
-    OwlNativeSurfaces.attach(this)
-    ViewCompat.setOnApplyWindowInsetsListener(this.f0!!, MainActivityListeners(this))
-}
-
 internal fun MainActivity.releaseDesktop() {
     if (Global.s != 1) {
         Global.s = -1
@@ -476,38 +398,6 @@ internal fun MainActivity.releaseDesktop() {
         wallpaperVideoManager.b.release()
     }
     cancelBackCallback()
-}
-
-private fun MainActivity.cancelBackCallback() {
-    val onBackPressedCallback = this.j1
-    if (onBackPressedCallback != null) {
-        try {
-            val field = onBackPressedCallback.javaClass.getDeclaredField("b")
-            field.isAccessible = true
-            val cbs = field.get(onBackPressedCallback) as? Iterable<*>
-            cbs?.forEach { cb ->
-                if (cb != null) {
-                    try { cb.javaClass.getMethod("cancel").invoke(cb) } catch (_: Throwable) {}
-                }
-            }
-        } catch (_: Throwable) {
-        }
-    }
-}
-
-private fun MainActivity.unregisterDesktopReceivers() {
-    if (this.h1) {
-        try {
-            this.i1?.let { unregisterReceiver(it) }
-        } catch (_: Throwable) {
-        }
-        this.h1 = false
-    }
-    wallpaperChanged?.let { receiver -> runCatching { unregisterReceiver(receiver) } }
-    wallpaperChanged = null
-    if (UIContextMenu.f4743f != null) {
-        UIContextMenu.f4743f = null
-    }
 }
 
 internal fun MainActivity.resumeDesktop() {
