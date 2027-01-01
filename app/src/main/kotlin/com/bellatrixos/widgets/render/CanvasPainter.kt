@@ -392,95 +392,124 @@ internal class Painter(
                 val sy = if (n.args.size > 1) v[1] else sx
                 return scale(sx, sy, Offset(v.opt(n, 2), v.opt(n, 3))) { inside(n.children!!, env) }
             }
-            "text" -> {
-                val color = Builtins.argb(named["color"] ?: named["fill"] ?: Num(0.0), inst)?.let { androidx.compose.ui.graphics.Color(it) } ?: Palette.foreground
-                // Since owl 10 styled like a Text: its font, weight, slant and spacing, and a list is spans.
-                val styled = inst.program.level >= 10
-                val layout =
-                    measurer.measure(
-                        if (styled && first is Lst) spans(first, inst) else AnnotatedString(first.text()),
-                        TextStyle(
-                            color = color,
-                            fontFamily = if (styled) fontFamily(named["font"], inst) else LauncherStyle.font,
-                            fontSize = (named["size"]?.num() ?: 13.0).sp,
-                            fontWeight = (if (styled) weight(named["fontWeight"]) else null) ?: if (named["bold"]?.truthy == true) FontWeight.Bold else null,
-                            fontStyle = if (styled && named["italic"]?.truthy == true) FontStyle.Italic else null,
-                            letterSpacing = (if (styled) textUnit(named["letterSpacing"]) else null) ?: TextUnit.Unspecified,
-                        ),
-                    )
-                val w = layout.size.width / density
-                val h = layout.size.height / density
-                val x =
-                    when (named["align"]?.toString()) {
-                        "center" -> v[1] - w / 2
-                        "end" -> v[1] - w
-                        else -> v[1]
-                    }
-                // Text is measured in pixels; undo the dp scale while drawing it.
-                val y = v[2] - h / 2
-                scale(1 / density, 1 / density, pivot = Offset.Zero) { drawText(layout, topLeft = Offset(x * density, y * density)) }
-                return
-            }
-            "image" -> {
-                val color = named["color"]?.let { Builtins.argb(it, inst) }
-                // A src still loading draws nothing yet, rather than asking for an image named "null".
-                if (first == Null) return
-                when (val image = inst.image(first.toString()) ?: return) {
-                    is WidgetImage.Raster -> {
-                        val bitmap = image.bitmap
-                        drawImage(
-                            bitmap,
-                            dstOffset = IntOffset(v[1].toInt(), v[2].toInt()),
-                            dstSize = IntSize(v[3].toInt(), v[4].toInt()),
-                            // An alpha-only image (an app icon's silhouette, with monochrome icons) is a shape: color it like one.
-                            colorFilter =
-                                if (bitmap.config == ImageBitmapConfig.Alpha8) {
-                                    ColorFilter.tint(androidx.compose.ui.graphics.Color(color ?: Palette.foreground.toArgb()))
-                                } else {
-                                    null
-                                },
-                        )
-                    }
-                    // Drawn as vectors, so it stays sharp under the canvas's density scale.
-                    is WidgetImage.Vector ->
-                        drawIntoCanvas {
-                            val tint = color?.let { c -> android.graphics.PorterDuffColorFilter(c, android.graphics.PorterDuff.Mode.SRC_IN) }
-                            drawPicture(it.nativeCanvas, image.picture, v[1].toFloat(), v[2].toFloat(), v[3].toFloat(), v[4].toFloat(), tint)
-                        }
-                }
-                return
-            }
+            "text" -> return drawTextOp(first, v, named)
+            "image" -> return drawImageOp(first, v, named)
             "clip" -> return clipRect(v[0], v[1], v[0] + v[2], v[1] + v[3]) { inside(n.children!!, env) }
-            "layer" -> {
-                val alpha = v[0].coerceIn(0f, 1f)
-                val children = n.children!!
-                // Fully opaque, a layer looks the same as no layer; fully clear, nothing inside shows.
-                if (alpha >= 1f) return inside(children, env)
-                if (alpha <= 0f) return
-                // A layer is an offscreen buffer the size of the canvas. One op that doesn't overlap itself looks
-                // the same drawn at the layer's alpha, as a coin fading out does, and that needs no buffer.
-                val only = children.singleOrNull() as? WNode.Draw
-                if (only != null && fadesAlone(only)) {
-                    val before = this@Painter.alpha
-                    this@Painter.alpha = before * alpha
-                    try {
-                        return draw(only, env)
-                    } finally {
-                        this@Painter.alpha = before
-                    }
+            "layer" -> return drawLayerOp(n, env, v)
+        }
+        drawPainted(n, first, v, named)
+    }
+
+    /** The "text" op: styled like a Text node since owl 10, measured then drawn at its aligned point. */
+    private fun DrawScope.drawTextOp(
+        first: Value,
+        v: FloatArray,
+        named: NamedArgs,
+    ) {
+        val color = Builtins.argb(named["color"] ?: named["fill"] ?: Num(0.0), inst)?.let { androidx.compose.ui.graphics.Color(it) } ?: Palette.foreground
+        // Since owl 10 styled like a Text: its font, weight, slant and spacing, and a list is spans.
+        val styled = inst.program.level >= 10
+        val layout =
+            measurer.measure(
+                if (styled && first is Lst) spans(first, inst) else AnnotatedString(first.text()),
+                TextStyle(
+                    color = color,
+                    fontFamily = if (styled) fontFamily(named["font"], inst) else LauncherStyle.font,
+                    fontSize = (named["size"]?.num() ?: 13.0).sp,
+                    fontWeight = (if (styled) weight(named["fontWeight"]) else null) ?: if (named["bold"]?.truthy == true) FontWeight.Bold else null,
+                    fontStyle = if (styled && named["italic"]?.truthy == true) FontStyle.Italic else null,
+                    letterSpacing = (if (styled) textUnit(named["letterSpacing"]) else null) ?: TextUnit.Unspecified,
+                ),
+            )
+        val w = layout.size.width / density
+        val h = layout.size.height / density
+        val x =
+            when (named["align"]?.toString()) {
+                "center" -> v[1] - w / 2
+                "end" -> v[1] - w
+                else -> v[1]
+            }
+        // Text is measured in pixels; undo the dp scale while drawing it.
+        val y = v[2] - h / 2
+        scale(1 / density, 1 / density, pivot = Offset.Zero) { drawText(layout, topLeft = Offset(x * density, y * density)) }
+    }
+
+    /** The "image" op: a raster drawn into its rect, vectors as pictures; a src still loading draws nothing. */
+    private fun DrawScope.drawImageOp(
+        first: Value,
+        v: FloatArray,
+        named: NamedArgs,
+    ) {
+        val color = named["color"]?.let { Builtins.argb(it, inst) }
+        // A src still loading draws nothing yet, rather than asking for an image named "null".
+        if (first == Null) return
+        when (val image = inst.image(first.toString()) ?: return) {
+            is WidgetImage.Raster -> {
+                val bitmap = image.bitmap
+                drawImage(
+                    bitmap,
+                    dstOffset = IntOffset(v[1].toInt(), v[2].toInt()),
+                    dstSize = IntSize(v[3].toInt(), v[4].toInt()),
+                    // An alpha-only image (an app icon's silhouette, with monochrome icons) is a shape: color it like one.
+                    colorFilter =
+                        if (bitmap.config == ImageBitmapConfig.Alpha8) {
+                            ColorFilter.tint(androidx.compose.ui.graphics.Color(color ?: Palette.foreground.toArgb()))
+                        } else {
+                            null
+                        },
+                )
+            }
+            // Drawn as vectors, so it stays sharp under the canvas's density scale.
+            is WidgetImage.Vector ->
+                drawIntoCanvas {
+                    val tint = color?.let { c -> android.graphics.PorterDuffColorFilter(c, android.graphics.PorterDuff.Mode.SRC_IN) }
+                    drawPicture(it.nativeCanvas, image.picture, v[1].toFloat(), v[2].toFloat(), v[3].toFloat(), v[4].toFloat(), tint)
                 }
-                drawIntoCanvas { c ->
-                    c.saveLayer(Rect(Offset.Zero, size), kept.layerPaint.apply { this.alpha = alpha })
-                    // Restored even when a nested op throws (too many ops), or the rest of the screen draws into the layer.
-                    try {
-                        inside(children, env)
-                    } finally {
-                        c.restore()
-                    }
-                }
-                return
+        }
+        return
+    }
+
+    /** The "layer" op: children into an offscreen buffer at [v]'s alpha, or straight through when it changes nothing. */
+    private fun DrawScope.drawLayerOp(
+        n: WNode.Draw,
+        env: Env,
+        v: FloatArray,
+    ) {
+        val alpha = v[0].coerceIn(0f, 1f)
+        val children = n.children!!
+        // Fully opaque, a layer looks the same as no layer; fully clear, nothing inside shows.
+        if (alpha >= 1f) return inside(children, env)
+        if (alpha <= 0f) return
+        // A layer is an offscreen buffer the size of the canvas. One op that doesn't overlap itself looks
+        // the same drawn at the layer's alpha, as a coin fading out does, and that needs no buffer.
+        val only = children.singleOrNull() as? WNode.Draw
+        if (only != null && fadesAlone(only)) {
+            val before = this@Painter.alpha
+            this@Painter.alpha = before * alpha
+            try {
+                return draw(only, env)
+            } finally {
+                this@Painter.alpha = before
             }
         }
+        drawIntoCanvas { c ->
+            c.saveLayer(Rect(Offset.Zero, size), kept.layerPaint.apply { this.alpha = alpha })
+            // Restored even when a nested op throws (too many ops), or the rest of the screen draws into the layer.
+            try {
+                inside(children, env)
+            } finally {
+                c.restore()
+            }
+        }
+    }
+
+    /** The paint ops (rect, circle, arc, line, path, sprite): stroke and fill resolved once, then drawn. */
+    private fun DrawScope.drawPainted(
+        n: WNode.Draw,
+        first: Value,
+        v: FloatArray,
+        named: NamedArgs,
+    ) {
         val width = named["width"]?.num()?.toFloat() ?: 1f
         val cap =
             when (named["cap"]?.toString()) {
