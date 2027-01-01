@@ -268,3 +268,78 @@ internal fun MainActivity.unregisterDesktopReceivers() {
         UIContextMenu.f4743f = null
     }
 }
+
+internal fun MainActivity.applyLandscapeSplit(i2: Int) {
+    val mainActivity = this.W!!
+    val i3 = this.V
+    val coordinatorLayout = this.I0!!
+    val recyclerView = this.D0!!
+    if (i3 != 2) {
+        Toast.makeText(mainActivity, mainActivity.getString(R.string.toast_supports_only_landscape), 0).show()
+        return
+    }
+    val gridLayoutManager = recyclerView.layoutManager as? GridLayoutManager
+    if (gridLayoutManager != null) {
+        gridLayoutManager.spanCount = i2
+        recyclerView.requestLayout()
+    } else {
+        recyclerView.layoutManager = GridLayoutManager(mainActivity, i2)
+    }
+    val layoutParams = coordinatorLayout.layoutParams as ConstraintLayout.LayoutParams
+    layoutParams.width = mainActivity.resources.getDimensionPixelSize(R.dimen.start_menu_padding_edges) +
+        (mainActivity.resources.getDimensionPixelSize(R.dimen.start_menu_app_layout_width) * i2)
+    coordinatorLayout.layoutParams = layoutParams
+    StartMenu.f4780e?.a(true)
+}
+
+internal fun MainActivity.openExplorerAt(str: String) {
+    val fragmentManager = this.a0 ?: return
+    val viewGroup = this.h0 ?: return
+    val uIExplorer = UIExplorer()
+    val bundle = Bundle()
+    bundle.putString("path", str)
+    uIExplorer.arguments = bundle
+    val view = View(viewGroup.context)
+    view.layoutParams = FrameLayout.LayoutParams(-1, -1)
+    view.setBackgroundColor(0)
+    view.isClickable = true
+    view.isFocusable = true
+    view.tag = "overlay_picker"
+    view.setOnClickListener(SoundSettingsClick(2))
+    viewGroup.addView(view)
+    val fragmentTransactionD = fragmentManager.beginTransaction()
+    if (!uIExplorer.isAdded) {
+        fragmentTransactionD.setCustomAnimations(R.anim.app_anim_open, 0, R.anim.app_anim_open, 0)
+        fragmentTransactionD.replace(R.id.apps_window, uIExplorer, "UIExplorer::::" + System.currentTimeMillis())
+    }
+    if (fragmentManager.isStateSaved) {
+        fragmentTransactionD.commitAllowingStateLoss()
+    } else {
+        fragmentTransactionD.commit()
+    }
+    fragmentManager.executePendingTransactions()
+    val view2 = uIExplorer.c0
+    view2?.bringToFront()
+}
+
+internal fun MainActivity.handleDesktopItemAction(item: DesktopItem?) {
+    val desktopItem = item ?: return
+    val mainActivity = this.W ?: return
+    val desktopAdapter = this.p0 ?: return
+    val path = desktopItem.a() ?: ""
+    if (!path.contains("Bellatrix/Desktop")) {
+        desktopAdapter.C(path)
+        return
+    }
+    val fileOperationsC = FileOperations.c(mainActivity)
+    val strA = path
+    val strB = desktopItem.b() ?: ""
+    val file = File(strA)
+    fileOperationsC.f(fileOperationsC.f4924a.getString(R.string.msg_files_title_delete), strB)
+    // The callbacks are set before the delete starts, so a fast delete can't finish with nobody listening.
+    fileOperationsC.c = com.bellatrixos.desktop.DesktopFileResult(desktopAdapter, desktopItem)
+    fileOperationsC.f4925d = com.bellatrixos.desktop.DesktopFileResult(desktopAdapter, desktopItem)
+    // The deleter closes the progress dialog and reports back; the old reflective lookup of a class that
+    // doesn't exist left the file in place and the dialog open.
+    FileOperations.f4923i?.execute(com.bellatrixos.windows.files.operations.FileListTask(fileOperationsC, listOf(file), 0))
+}

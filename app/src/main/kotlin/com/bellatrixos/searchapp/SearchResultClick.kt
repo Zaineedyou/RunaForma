@@ -3,6 +3,7 @@ package com.bellatrixos.searchapp
 import com.bellatrixos.app_explorer.UIExplorer
 import com.bellatrixos.context_menu.OnItemClickListener
 import com.bellatrixos.windows.files.FileMeta
+import com.bellatrixos.app_explorer.u0
 
 /** Callback hasil pencarian: pengaturan atau berkas di explorer. */
 class SearchResultClick(@JvmField val f4776a: Int, @JvmField val b: Any) : OnItemClickListener<Any> {

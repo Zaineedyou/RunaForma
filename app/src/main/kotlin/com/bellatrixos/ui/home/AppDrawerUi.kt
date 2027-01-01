@@ -80,6 +80,7 @@ import com.bellatrixos.launch
 import com.bellatrixos.openOwlApp
 import com.bellatrixos.openOwlAppInWindow
 
+@Composable
 internal fun RecentStrip(
     runtime: Runtime,
     handlers: AppHandlers,

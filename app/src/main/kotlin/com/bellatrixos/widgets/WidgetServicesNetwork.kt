@@ -32,6 +32,7 @@ import androidx.compose.ui.graphics.toArgb
 import com.bellatrixos.BuildConfig
 import com.bellatrixos.R
 import com.bellatrixos.Runtime
+import com.bellatrixos.apps.open
 import com.bellatrixos.apps.OfferedShortcut
 import com.bellatrixos.apps.androidAppKey
 import com.bellatrixos.linux.Agent

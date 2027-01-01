@@ -416,4 +416,4 @@ internal fun PromptBar(
 }
 
 /** How long a press on the mic waits before it counts as hold-to-talk rather than a tap or a passing swipe. */
-private const val HOLD_MILLIS = 250L
+internal const val HOLD_MILLIS = 250L

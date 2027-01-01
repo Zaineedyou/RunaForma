@@ -240,7 +240,7 @@ fun UIExplorer.z0(file: File) {
     x0?.visibility = View.VISIBLE
     val i2 = if (Files.f4677a == file.absolutePath) Files.f4678d else 0
     g1 = file
-    o1 = false
+    UIExplorer.o1 = false
     val runnable = ExplorerRunnable(this, 0)
     i1 = runnable
     j1.postDelayed(runnable, 800L)

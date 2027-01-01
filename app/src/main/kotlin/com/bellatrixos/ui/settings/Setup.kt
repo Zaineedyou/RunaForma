@@ -440,10 +440,10 @@ private fun Appear(
  * Secondary text on these screens. Some themes' dim colors match their surfaces
  * (white's dark_foreground is its lighter_background), so fade the foreground instead.
  */
-private val Subtle get() = Palette.foreground.copy(alpha = 0.6f)
+internal val Subtle get() = Palette.foreground.copy(alpha = 0.6f)
 
 /** Side padding of the setup screens. */
-private val Gutter = 24.dp
+internal val Gutter = 24.dp
 
 /** How long a theme stays picked in setup before its download starts. */
 private const val PrefetchSettle = 700L

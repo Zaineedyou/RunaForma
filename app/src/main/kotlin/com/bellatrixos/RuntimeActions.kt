@@ -96,6 +96,7 @@ import com.bellatrixos.apps.AndroidAppCatalog
 import com.bellatrixos.apps.AppUsage
 import com.bellatrixos.apps.androidAppKey
 import com.bellatrixos.apps.androidShortcutKey
+import com.bellatrixos.apps.open
 import com.bellatrixos.linux.LinuxAppCatalog
 import com.bellatrixos.storage.LauncherData
 import com.bellatrixos.storage.PhoneFolders

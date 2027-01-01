@@ -60,6 +60,8 @@ import androidx.compose.ui.window.PopupProperties
 import androidx.compose.ui.graphics.ColorFilter
 import com.bellatrixos.apps.AndroidApp
 import com.bellatrixos.apps.AndroidShortcut
+import com.bellatrixos.apps.openInWindow
+import com.bellatrixos.apps.open
 import com.bellatrixos.Runtime
 import com.bellatrixos.linux.LinuxApp
 import com.bellatrixos.widgets.WidgetSpec
@@ -289,10 +291,3 @@ internal fun appIconOf(
 
 /** Height of the recent apps strip; home keeps this much room for it above the bar, even while it's empty. */
 val RecentStripHeight = 56.dp
-
-/**
- * The apps opened lately, on home right above the bar, scrolling sideways; [vertical] stands it up
- * beside the grid in landscape, scrolling down. A home tile like the others: frame, fill and gaps,
- * or bare when home icons are. Can be hidden in themes.
- */
-@Composable
