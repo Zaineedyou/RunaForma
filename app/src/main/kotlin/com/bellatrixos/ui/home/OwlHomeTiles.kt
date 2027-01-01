@@ -63,6 +63,8 @@ import kotlin.math.roundToInt
 import kotlinx.coroutines.withTimeoutOrNull
 import com.bellatrixos.widgets.onHome
 import com.bellatrixos.widgets.removeWidget
+import com.bellatrixos.showCodingAgents
+import com.bellatrixos.terminal
 
 /**
  * Geometry of RunaForma's real desktop area, measured from `R.id.desktop_icons`.

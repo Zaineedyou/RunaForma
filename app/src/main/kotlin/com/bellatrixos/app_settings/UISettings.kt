@@ -223,7 +223,7 @@ class UISettings : UIFragment(), UINavigator.BreadcrumbCallback, BackPressHandle
 
 
     /** i.c — klik item nav, saran pencarian, tap jendela, dan aksi breadcrumb. */
-    private inner class NavClickHandler :
+    internal inner class NavClickHandler :
         UINavigation.OnNavItemSelected,
         UITitleBarSearch.OnSearchSuggestionClickListener,
         FloatingLayout.OnWindowTapListener,
@@ -261,7 +261,7 @@ class UISettings : UIFragment(), UINavigator.BreadcrumbCallback, BackPressHandle
     }
 
     /** i.f — fokus jendela dan perubahan ukuran. */
-    private inner class FocusResizeListener(private val view: View) :
+    internal inner class FocusResizeListener(private val view: View) :
         FloatingLayout.OnAppFocusListener,
         Window.OnResizeStateChangeListener {
         override fun a() {
@@ -305,7 +305,7 @@ class UISettings : UIFragment(), UINavigator.BreadcrumbCallback, BackPressHandle
     }
 
     /** i.e — tombol resize / close / minimize pada title bar. */
-    private inner class TitleBarButtonHandler(private val mode: Int) : View.OnClickListener {
+    internal inner class TitleBarButtonHandler(private val mode: Int) : View.OnClickListener {
         override fun onClick(v: View) {
             when (mode) {
                 0 -> { val scroll = O0 ?: return; val overlay = B0 ?: return; UINavigation.c(true, scroll, overlay) }
@@ -318,7 +318,7 @@ class UISettings : UIFragment(), UINavigator.BreadcrumbCallback, BackPressHandle
     }
 
     /** i.c.c — menutup keyboard saat mengetuk jendela. */
-    private inner class WindowTapHandler : FloatingLayout.OnWindowTapListener {
+    internal inner class WindowTapHandler : FloatingLayout.OnWindowTapListener {
         override fun c() {
             val search = y0 ?: return
             if (!search.w.isFocused) return

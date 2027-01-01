@@ -38,6 +38,8 @@ import com.bellatrixos.ui.holdsKeys
 import com.bellatrixos.ui.settings.ThemeStrip
 import com.bellatrixos.widgets.WidgetEngine.Companion.HOME_BAR
 import com.bellatrixos.widgets.WidgetEngine.Companion.TASKBAR_BAR
+import com.bellatrixos.showLinuxSettings
+import com.bellatrixos.showNativeSettings
 
 @Composable
 internal fun EditBar(content: @Composable () -> Unit) {

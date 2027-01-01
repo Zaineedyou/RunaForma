@@ -16,6 +16,9 @@ import com.bellatrixos.app_browser.UIBrowserTab
 import com.bellatrixos.app_browser.utils.Actions
 import com.bellatrixos.windows.Windows
 import org.mozilla.geckoview.GeckoSession
+import com.bellatrixos.app_browser.hideTray
+import com.bellatrixos.app_browser.s0
+import com.bellatrixos.app_browser.showsPages
 
 /** Pengelola tab pada UIBrowser. */
 class Tabs(@JvmField val f4655a: android.content.Context, @JvmField val b: UIBrowser) {

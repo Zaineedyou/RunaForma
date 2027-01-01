@@ -154,6 +154,8 @@ import com.bellatrixos.ui.TextSize
 import com.bellatrixos.ui.card
 import com.bellatrixos.ui.home.MicIcon
 import com.bellatrixos.ui.home.VoiceIcon
+import com.bellatrixos.showCodingAgents
+import com.bellatrixos.terminal
 /**
  * The voice screen: a spoken conversation with a coding agent ([VoiceSession]). It listens as it opens; a tap on
  * the orb talks again or talks over the reply. The agent (a tap picks another) heads it; the orb shows what's

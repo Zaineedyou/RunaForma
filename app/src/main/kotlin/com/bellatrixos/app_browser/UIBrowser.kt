@@ -74,7 +74,7 @@ class UIBrowser : UIFragment(), BackPressHandler {
 
     /** Firefox's Extensions button; the popup of an extension opens under it. */
     @JvmField var extensionsButton: ImageButton? = null
-    private var listTabsButton: ImageButton? = null
+    internal var listTabsButton: ImageButton? = null
     @JvmField var P0: ImageButton? = null
     @JvmField var Q0: ImageButton? = null
     @JvmField var R0: ImageButton? = null

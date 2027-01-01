@@ -129,6 +129,8 @@ import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import com.bellatrixos.showCodingAgents
+import com.bellatrixos.terminal
 
 internal suspend fun WidgetServices.connectWebSocket(
     url: String,

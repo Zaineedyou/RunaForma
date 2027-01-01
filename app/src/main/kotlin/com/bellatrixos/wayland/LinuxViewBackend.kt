@@ -8,6 +8,7 @@ import com.bellatrixos.Runtime
 import com.bellatrixos.ui.KeyboardBridge as OwlKeyboardBridge
 import com.bellatrixos.ui.Latch as OwlLatch
 import com.bellatrixos.widgets.lang.KeyNames as OwlKeyNames
+import com.bellatrixos.displayName
 
 /** The one Linux backend every Android window view talks to: the launcher's full [Runtime]. */
 interface LinuxViewBackend {

@@ -60,6 +60,7 @@ import java.io.File
 import java.util.ArrayList
 import java.util.HashSet
 import java.util.Stack
+import com.bellatrixos.edit
 
 /** The installed Linux home, at the proot path the guest calls /root. */
 internal fun linuxHome(context: Context): File? =

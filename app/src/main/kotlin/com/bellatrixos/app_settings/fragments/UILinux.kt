@@ -22,6 +22,8 @@ import com.bellatrixos.widgets.cards.UISettingsCard
 import com.bellatrixos.widgets.cards.UISettingsCardCollapse
 import com.bellatrixos.widgets.cards.UISettingsCardProgressBar
 import kotlinx.coroutines.launch
+import com.bellatrixos.showPackages
+import com.bellatrixos.terminal
 
 /** Settings page for the ported Linux system: install, GPU, terminal and removal. */
 class UILinux : Fragment() {

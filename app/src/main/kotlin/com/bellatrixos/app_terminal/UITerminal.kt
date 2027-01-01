@@ -8,6 +8,7 @@ import android.widget.FrameLayout
 import com.bellatrixos.App
 import com.bellatrixos.UIFragment
 import com.bellatrixos.interfaces.MainActivityIn
+import com.bellatrixos.terminal
 
 /**
  * A stale taskbar/Recents entry for the old Terminal tile. It draws nothing and

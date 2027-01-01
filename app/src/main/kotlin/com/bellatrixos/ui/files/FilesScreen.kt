@@ -66,6 +66,8 @@ import com.bellatrixos.ui.holdsKeys
 import com.bellatrixos.ui.passesKeys
 import com.bellatrixos.ui.settings.rememberAddPhoneFolder
 import com.bellatrixos.ui.takesPassedKeys
+import com.bellatrixos.edit
+import com.bellatrixos.terminal
 
 /** A touch-first file manager for the guest filesystem, in the RunaForma theme. */
 @Composable

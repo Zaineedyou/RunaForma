@@ -10,6 +10,7 @@ import com.bellatrixos.app_explorer.files.Files
 import com.bellatrixos.ui.files.isText
 import com.bellatrixos.widgets.UINotification
 import java.io.File
+import com.bellatrixos.edit
 
 /** Membuka berkas lewat aplikasi sistem atau jendela RunaForma. */
 object FileIntent {

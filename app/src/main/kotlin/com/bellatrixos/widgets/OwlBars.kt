@@ -10,6 +10,7 @@ import java.io.File
 import com.bellatrixos.widgets.WidgetEngine.Companion.GUEST_DIR
 import com.bellatrixos.widgets.WidgetEngine.Companion.HOME_BAR
 import com.bellatrixos.widgets.WidgetEngine.Companion.TASKBAR_BAR
+import com.bellatrixos.edit
 
 /**
  * The two declarative layout files that skin RunaForma's own home and taskbar surfaces.

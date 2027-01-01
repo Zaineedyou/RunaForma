@@ -119,6 +119,12 @@ import com.bellatrixos.widgets.show
 import com.bellatrixos.widgets.waitsForLinux
 import com.bellatrixos.widgets.runtime.loaded
 import com.bellatrixos.widgets.runtime.holdsHome
+import com.bellatrixos.edit
+import com.bellatrixos.openInWindow
+import com.bellatrixos.showCodingAgents
+import com.bellatrixos.showLinuxSettings
+import com.bellatrixos.showNativeSettings
+import com.bellatrixos.open
 
 /** Home pages of JSON widgets on a snap grid, bordered and gapped like RunaForma windows. */
 @Composable

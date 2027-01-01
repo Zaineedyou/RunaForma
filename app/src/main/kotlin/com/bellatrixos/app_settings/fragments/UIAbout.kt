@@ -24,6 +24,7 @@ import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import com.bellatrixos.showLicenses
 
 /** Halaman "About" pengaturan, disusun seperti About di Windows 11: device name, Device specifications, lalu RunaForma specifications. */
 class UIAbout : Fragment() {

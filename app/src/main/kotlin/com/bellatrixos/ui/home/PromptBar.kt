@@ -102,6 +102,10 @@ import com.bellatrixos.widgets.WidgetEngine.Companion.TASKBAR_BAR
 import com.bellatrixos.widgets.runtime.enterHint
 import com.bellatrixos.widgets.runtime.submit
 import com.bellatrixos.widgets.runtime.onKey
+import com.bellatrixos.openVoice
+import com.bellatrixos.showCodingAgents
+import com.bellatrixos.showLinuxSettings
+import com.bellatrixos.terminal
 
 /**
  * How the prompt bar was summoned from outside it; Send asks the agent with what's typed (the panel's ask row),

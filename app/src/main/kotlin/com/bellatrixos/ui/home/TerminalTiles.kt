@@ -58,6 +58,7 @@ import com.bellatrixos.ui.TextSize
 import com.bellatrixos.ui.keyActivated
 import com.bellatrixos.ui.linuxWindowInput
 import com.bellatrixos.widgets.runtime.owns
+import com.bellatrixos.launch
 
 /**
  * Terminals that live inside home-screen tiles (the widgets' `Terminal` node)

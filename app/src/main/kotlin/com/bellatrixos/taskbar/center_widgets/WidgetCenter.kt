@@ -44,6 +44,8 @@ import com.bellatrixos.variables.Global
 import com.bellatrixos.windows.InsetManager
 import com.bellatrixos.windows.Windows
 import kotlin.math.roundToInt
+import com.bellatrixos.showCodingAgents
+import com.bellatrixos.terminal
 
 /**
  * The taskbar's Widget Zone is now the Coding Agents picker. The installed guest agents are listed

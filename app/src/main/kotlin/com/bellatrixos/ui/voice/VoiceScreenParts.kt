@@ -298,6 +298,7 @@ internal fun VoiceTranscript(
     bitmaps: MutableMap<String, ImageBitmap>,
     onView: (String) -> Unit,
 ) {
+    Box(Modifier.fillMaxSize()) {
     LazyColumn(
         Modifier
             .fillMaxHeight()
@@ -311,5 +312,6 @@ internal fun VoiceTranscript(
     ) {
         val entries = items()
         items(entries.size) { i -> Message(entries[i], bitmaps, onView) }
+    }
     }
 }

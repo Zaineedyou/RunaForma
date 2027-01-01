@@ -13,6 +13,7 @@ import com.bellatrixos.widgets.cards.UISettingsCard
 import com.bellatrixos.variables.AppLinks
 import com.bellatrixos.windows.config.UIPermissions
 import com.bellatrixos.windows.installed_apps.IntentSites
+import com.bellatrixos.showPermissions
 
 /** Halaman privasi. */
 class UIPrivacy : Fragment() {

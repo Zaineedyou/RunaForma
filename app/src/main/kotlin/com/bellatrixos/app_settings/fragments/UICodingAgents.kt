@@ -22,6 +22,7 @@ import com.bellatrixos.widgets.cards.UISettingsCardCollapse
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
+import com.bellatrixos.terminal
 
 /**
  * Coding Agents as one RunaForma Settings page: one normal collapse card per agent. Interactive,
