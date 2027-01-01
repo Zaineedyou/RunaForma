@@ -80,136 +80,6 @@ import java.io.File
 import com.bellatrixos.widgets.lang.textOrNull
 import com.bellatrixos.widgets.lang.textFields
 
-/** What widgets need from the launcher: guest commands, Android data and actions. */
-interface Services {
-    suspend fun cmd(
-        command: String,
-        timeoutSeconds: Int,
-    ): ShellResult
-
-    /**
-     * An HTTP request from Android, not the guest: a GET, or a POST (or [method]) of [body] for `post(...)`;
-     * with a [pin], to an HTTPS server with that certificate only. [ShellResult.code] is the HTTP status,
-     * or -1 if the request failed.
-     */
-    suspend fun http(
-        url: String,
-        headers: Map<String, String>,
-        timeoutSeconds: Int,
-        body: ByteArray? = null,
-        method: String = "POST",
-        pin: String? = null,
-    ): ShellResult
-
-    /**
-     * `ws(...)`: connects to a WebSocket server and hands [opened] a way to send text, then each text message
-     * to [onText] and each binary one to [onBinary], on the connection's own thread, until the connection
-     * ends (returning) or breaks (an IOException); cancelling closes it. With a [pin], to a wss:// server
-     * with that certificate only.
-     */
-    suspend fun webSocket(
-        url: String,
-        headers: Map<String, String>,
-        pin: String?,
-        opened: ((String) -> Boolean) -> Unit,
-        onText: (String) -> Unit,
-        onBinary: () -> Unit,
-    ): Unit = throw java.io.IOException("WebSockets aren't available here")
-
-    /**
-     * A file from the web, for `Image { src: "https://..." }` and `sound("https://...")`: kept on disk,
-     * so it works offline after the first time; null if it can't be downloaded and was never kept.
-     */
-    suspend fun remoteFile(url: String): File? = null
-
-    /** `secret` states, encrypted with a key only this app can use; null without one, and they aren't kept. */
-    fun seal(plain: ByteArray): ByteArray? = null
-
-    /** What [seal] encrypted; null if it can't be read (another install's key, or damaged). */
-    fun unseal(sealed: ByteArray): ByteArray? = null
-
-    /**
-     * `sound(...)`: plays [file] or [bytes] for [owner], in place of what it was playing; both null
-     * stops it. [failed] hears why one couldn't play.
-     */
-    fun sound(
-        owner: Any,
-        file: File?,
-        bytes: ByteArray?,
-        failed: (String) -> Unit = {},
-    ) {}
-
-    /** Runs [command] for `x = run(...)`; [done] gets the result, or null if the command couldn't run. */
-    fun run(
-        command: String,
-        done: (ShellResult?) -> Unit,
-    )
-
-    /** Lines printed by a long-running guest command; shared between widgets running the same one. */
-    suspend fun stream(
-        command: String,
-        onLine: (String) -> Unit,
-    )
-
-    fun android(name: String): Value
-
-    /** Updates for Android data that changes on its own (battery, media); null means poll [android]. */
-    fun androidUpdates(name: String): Flow<Value>? = null
-
-    /** android.speech for [owner], a widget: its own dictation, which stops as it stops collecting. See [Dictation]. */
-    fun speechUpdates(owner: Any): Flow<Value>? = null
-
-    /** speech("start"), "stop", "toggle" or "cancel" from [owner]. */
-    fun speech(
-        owner: Any,
-        word: String,
-    ) {}
-
-    /** The whole text of [owner]'s dictation that just ended, or null: what its `on said.final` may type. */
-    fun heard(owner: Any): String? = null
-
-    /** An image Android holds, like album art: `Image { src: m.art }`. */
-    fun androidImage(src: String): Bitmap? = null
-
-    /** An Android app's icon, `Image { src: "app:org.pkg" }`; null until the launcher has loaded it, or if there's no such app. */
-    fun appIcon(pkg: String): ImageBitmap? = null
-
-    /** A launcher app's icon by its `android.recent` key, `Image { src: "icon:l:foot" }`: Linux, Android, owl apps and shortcuts alike. */
-    fun launcherIcon(key: String): ImageBitmap? = null
-
-    /** The shortcuts the app [key] offers in its long-press menu, each `{key, name, icon}`, given to [done] on the main thread. */
-    fun shortcuts(
-        key: String,
-        done: (Value) -> Unit,
-    ) = done(Lst(emptyList()))
-
-    /** Runs an action; [done] is called once its effects should be visible, to refresh the widget that ran it. */
-    fun act(
-        name: String,
-        args: List<Value>,
-        done: () -> Unit,
-    )
-
-    /** A file inside the guest, for Image { src: "~/pics/x.png" }; null for one out of it. */
-    fun guestFile(path: String): java.io.File?
-
-    /** A guest file's text now and after every change, for `file(...)`; a missing file reads as "". */
-    fun fileUpdates(path: String): Flow<String>
-
-    /** A terminal for a `Terminal` node, not started yet; [command] null means the login shell. */
-    fun terminal(
-        command: String?,
-        fontSize: Double?,
-    ): EmbeddedTerminal
-
-    /** A page for a `Browser` node, not shown yet; [url] null shows nothing. */
-    fun browser(
-        url: String?,
-        js: Boolean,
-        zoom: Double,
-    ): EmbeddedBrowser
-}
-
 /**
  * One running widget. Every global is a snapshot state: sources and state are
  * mutable, lets are derived, so a binding only invalidates what reads it, and
@@ -350,23 +220,18 @@ class WidgetInstance(
         }
     }
 
-
     /** The screen's size in dp, while it's open. */
     internal val screenSize = mutableStateOf(listOf<Double?>(null, null), structuralEqualityPolicy())
-
 
     /** How much of the screen's bottom the navigation bar covers, in dp: only an app with `edge` draws there. */
     internal val screenInset = mutableDoubleStateOf(0.0)
 
-
     /** How much of the screen's top a camera cutout covers, in dp: only an app with `statusBar: false` draws there. */
     internal val screenTop = mutableDoubleStateOf(0.0)
-
 
     /** How much of an edge face's left and right a camera cutout covers, in dp, in landscape. */
     internal val screenLeft = mutableDoubleStateOf(0.0)
     internal val screenRight = mutableDoubleStateOf(0.0)
-
 
     /**
      * A panel's `query`: reads the prompt bar's text, set by home while the panel shows. A reader, not a copy, so what
@@ -540,7 +405,6 @@ class WidgetInstance(
         }
     }
 
-
     /** Evaluates [ev], turning errors into null plus a report; a broken binding never takes the launcher down. */
     fun eval(
         ev: Ev,
@@ -594,9 +458,6 @@ class WidgetInstance(
         }
     }
 
-
-
-
     /** Sources whose command or URL is null: they wait without a value, and count as loaded. */
     internal val paused = mutableStateMapOf<Int, Boolean>()
 
@@ -605,8 +466,6 @@ class WidgetInstance(
 
     /** Sources running their command or fetch right now; what a pulled list's spinner waits for. */
     internal var fetches by mutableIntStateOf(0)
-
-
 
     /** Per trigger, what it last saw: the time an `at` ran for, whether a `when` held, the value an `on` had. */
     internal val seen = arrayOfNulls<Value>(program.triggers.size)
@@ -631,7 +490,6 @@ class WidgetInstance(
     /** Whether an `every frame` trigger needs the frame clock to keep ticking, whatever reads `time`. */
     val runsEachFrame = program.triggers.any { it.kind == TriggerKind.FRAME }
 
-
     /** A trigger's statements are running, not a tap's; see [sound]. */
     internal var inTrigger = false
 
@@ -640,8 +498,6 @@ class WidgetInstance(
 
     /** sound(...)s asked for so far: a clip still downloading doesn't play over a later one. */
     internal var sounds = 0
-
-
 
     /**
      * Terminal nodes' sessions, by node. They keep running while the tile is
@@ -655,8 +511,6 @@ class WidgetInstance(
      * component, so each node has one page.
      */
     internal val browsers = HashMap<Any, EmbeddedBrowser>()
-
-
 
     internal val lastSample = HashMap<Int, Value>()
 
