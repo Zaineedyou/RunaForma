@@ -178,7 +178,6 @@ fun VoiceScreen(
     val speech = remember { Speech(context.applicationContext) { speaker.locale } }
     val haptics = LocalHapticFeedback.current
     var viewing by remember { mutableStateOf<String?>(null) }
-    var picking by remember { mutableStateOf(false) }
     var tuning by remember { mutableStateOf(false) }
     var showSteps by remember { mutableStateOf(false) }
     var draft by remember { mutableStateOf("") }
@@ -288,53 +287,7 @@ fun VoiceScreen(
             // Who it talks to (a tap picks another), and what holds for the whole conversation.
             // As high with the buttons as without them (an install, no agent): the name doesn't move.
             Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = 8.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.weight(1f)) {
-                    // With Linux there, every agent Voice talks to: picking one that isn't installed installs it.
-                    val options = if (linux == LinuxState.Installed) session.linked else session.voiceAgents
-                    val installed = session.voiceAgents
-                    val many = options.size > 1
-                    val name = (installing ?: session.agent)?.name ?: stringResource(R.string.activity_voice)
-                    val pickable = many && !session.busy && !speech.listening
-                    BasicText(
-                        if (many) "$name ▾" else name,
-                        Modifier
-                            .clip(LauncherStyle.shape(8.dp))
-                            .clickable(enabled = pickable) { picking = true }
-                            .padding(horizontal = 8.dp, vertical = 6.dp)
-                            .graphicsLayer { alpha = if (pickable || !many) 1f else 0.5f },
-                        style = Mono.copy(color = Palette.accent, fontSize = TextSize.Title),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    if (picking) {
-                        val install = stringResource(R.string.agents_install)
-                        val installingNow = stringResource(R.string.linux_job_installing) + "…"
-                        ChoicePopup(
-                            options = options,
-                            selected = installing ?: session.agent,
-                            position = BelowAnchorStart,
-                            onDismiss = { picking = false },
-                            onPick = {
-                                speaker.stop()
-                                if (it in installed) {
-                                    session.switchTo(it)
-                                } else {
-                                    speech.cancel()
-                                    session.install(it)
-                                }
-                            },
-                            label = { it.name },
-                            minWidth = 160.dp,
-                            sublabel = { agent ->
-                                when {
-                                    agent in installed -> null
-                                    runtime.agents.states[agent.bin] is JobState.Working -> installingNow
-                                    else -> install
-                                }
-                            },
-                        )
-                    }
-                }
+                Box(Modifier.weight(1f)) { VoiceAgentPicker(session, installing, linux, speech, speaker, runtime) }
                 if (ready) Chip((if (session.approveAll) "● " else "○ ") + stringResource(R.string.voice_allow_all), if (session.approveAll) yellow else Palette.muted) { session.approveEverything(!session.approveAll) }
                 // A new conversation puts this one aside, so one tap is enough: resume brings it back.
                 if (ready && !session.busy) {

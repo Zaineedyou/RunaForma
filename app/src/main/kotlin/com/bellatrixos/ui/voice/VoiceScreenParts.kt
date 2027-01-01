@@ -124,6 +124,7 @@ import androidx.compose.ui.unit.min as minDp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.bellatrixos.system.AppLanguage
 import com.bellatrixos.R
+import com.bellatrixos.linux.Agent
 import com.bellatrixos.linux.LinuxState
 import com.bellatrixos.linux.JobState
 import com.bellatrixos.Runtime
@@ -313,5 +314,63 @@ internal fun VoiceTranscript(
         val entries = items()
         items(entries.size) { i -> Message(entries[i], bitmaps, onView) }
     }
+    }
+}
+
+/** Who Voice talks to; with more than one agent a tap opens the picker. [picking] lives here, only the picker reads it. */
+@Composable
+internal fun VoiceAgentPicker(
+    session: VoiceSession,
+    installing: Agent?,
+    linux: LinuxState,
+    speech: Speech,
+    speaker: Speaker,
+    runtime: Runtime,
+) {
+    var picking by remember { mutableStateOf(false) }
+    // With Linux there, every agent Voice talks to: picking one that isn't installed installs it.
+    val options = if (linux == LinuxState.Installed) session.linked else session.voiceAgents
+    val installed = session.voiceAgents
+    val many = options.size > 1
+    val name = (installing ?: session.agent)?.name ?: stringResource(R.string.activity_voice)
+    val pickable = many && !session.busy && !speech.listening
+    BasicText(
+        if (many) "$name ▾" else name,
+        Modifier
+            .clip(LauncherStyle.shape(8.dp))
+            .clickable(enabled = pickable) { picking = true }
+            .padding(horizontal = 8.dp, vertical = 6.dp)
+            .graphicsLayer { alpha = if (pickable || !many) 1f else 0.5f },
+        style = Mono.copy(color = Palette.accent, fontSize = TextSize.Title),
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+    )
+    if (picking) {
+        val install = stringResource(R.string.agents_install)
+        val installingNow = stringResource(R.string.linux_job_installing) + "…"
+        ChoicePopup(
+            options = options,
+            selected = installing ?: session.agent,
+            position = BelowAnchorStart,
+            onDismiss = { picking = false },
+            onPick = {
+                speaker.stop()
+                if (it in installed) {
+                    session.switchTo(it)
+                } else {
+                    speech.cancel()
+                    session.install(it)
+                }
+            },
+            label = { it.name },
+            minWidth = 160.dp,
+            sublabel = { agent ->
+                when {
+                    agent in installed -> null
+                    runtime.agents.states[agent.bin] is JobState.Working -> installingNow
+                    else -> install
+                }
+            },
+        )
     }
 }
