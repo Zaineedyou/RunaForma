@@ -9,6 +9,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Bel
 
 ## [Unreleased]
 
+## [3.4.41] - 2027-01-01
+
+### Changed
+- Internal cleanup with no intended behavior change: another large round of god-file and oversized-method splitting — the widget renderer (`Render`, `CanvasPainter`, `Space3d`, `Mesh`/`Meshes`/`Vec`/`Scene3d`, `TextNodes`, `Layout`, `Popups`, `Element`, `Nodes`), `MainActivity` (context, desktop, bridge, fragments, input, lifecycle, listeners, session, start menu, taskbar, wallpaper, app events, interface scale), `WidgetEngine` (apps, panels, pages, lifecycle, market, install, reload), `WidgetInstance` (queries, frame clock, surfaces, services, lifecycle), `Runtime` (Linux, actions, icons, setup), `Bootstrap` (checks, install), OWL `Compiler` (assets, expressions, nodes, program, dll), `Parser`/`ParserExpr`, `UIExplorer` (setup, actions, listeners), `VoiceScreen`/`VoiceSession`, `Home`/`HomeGrid`/`HomePages`, `AppDrawer`/`AppDrawerUi`, `Speech`/`SpeechSupport`, `Setup` stages/theme, `PromptBar`, `TerminalTiles`, `Downloader`, `OwlHomeTiles`, settings `Cards`, wallpaper render/GL, `WebSocket`, `KeyFocus`, Wayland shm/subsurfaces, `UIBrowser`, `AndroidAppCatalog`/`AndroidAppOpen`/`AndroidAppShortcuts`, `WidgetServices`, `UISettings` navigation, `WidgetLayout` cells and `Syntax` language tables. Oversized methods were also decomposed (`Painter.draw`, `WidgetInstance.act`), and members dropped by earlier splits were restored.
+
 ## [3.4.40] - 2026-12-31
 
 ### Added
