@@ -80,6 +80,7 @@ import com.bellatrixos.widgets.apps
 import com.bellatrixos.launch
 import com.bellatrixos.openOwlApp
 import com.bellatrixos.openOwlAppInWindow
+import com.bellatrixos.owlIcon
 
 /** One app the drawer lists: an owl app, a Linux or Android app, or a shortcut. */
 internal sealed interface AppHit {

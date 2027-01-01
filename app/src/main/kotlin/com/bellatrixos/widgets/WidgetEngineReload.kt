@@ -62,6 +62,7 @@ import com.bellatrixos.widgets.runtime.refreshNow
 import com.bellatrixos.widgets.runtime.setState
 import com.bellatrixos.widgets.runtime.stop
 import com.bellatrixos.widgets.runtime.start
+import com.bellatrixos.drawOwlIcons
 
 internal suspend fun WidgetEngine.reload(files: List<File>) {
     // Compiled for another language, a file's texts would stay in it.

@@ -124,6 +124,9 @@ import com.bellatrixos.showCodingAgents
 import com.bellatrixos.showLinuxSettings
 import com.bellatrixos.showNativeSettings
 import com.bellatrixos.open
+import com.bellatrixos.shortcutIcon
+import com.bellatrixos.shortcutLabel
+import com.bellatrixos.hasDot
 
 /**
  * An invitation on RunaForma's one empty home page to have [agent] build a widget, or to take one from the store.
