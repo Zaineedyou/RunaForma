@@ -128,10 +128,11 @@ object Builtins {
 
     internal val compactUnits = listOf("", "k", "M", "B", "T")
 
-    val all: Map<String, Builtin> =
+    val all: Map<String, Builtin> by lazy {
         numberBuiltins + textBuiltins + listBuiltins + colorBuiltins +
             // owl 22: meshes for a Canvas scene, and the vector math of a 3D game.
             Meshes.builtins
+    }
 
     private val numberBuiltins =
         mapOf(

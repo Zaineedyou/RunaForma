@@ -70,18 +70,18 @@ internal fun Builtins.member(
         else -> Null
     }
 
-internal fun interface Numeric1 {
+fun interface Numeric1 {
     fun of(x: Double): Double
 }
 
-internal fun interface Numeric2 {
+fun interface Numeric2 {
     fun of(
         x: Double,
         y: Double,
     ): Double
 }
 
-internal fun interface Numeric3 {
+fun interface Numeric3 {
     fun of(
         x: Double,
         y: Double,
@@ -110,7 +110,7 @@ private val numeric1Map: Map<String, Numeric1> =
         "asin" to Numeric1 { Math.asin(it) },
         "acos" to Numeric1 { Math.acos(it) },
         // NaN can't round: the general path reports it.
-        "round" to Numeric1 { roundTo(it, 0) },
+        "round" to Numeric1 { Builtins.roundTo(it, 0) },
     )
 
 private val numeric2Map: Map<String, Numeric2> =
@@ -119,7 +119,7 @@ private val numeric2Map: Map<String, Numeric2> =
         "pow" to Numeric2 { x, y -> if (x.isNaN() || y.isNaN()) Double.NaN else Math.pow(x, y) },
         "atan2" to Numeric2 { x, y -> Math.atan2(x, y) },
         "round" to
-            Numeric2 { x, d -> if (x.isNaN() || d.isNaN()) Double.NaN else roundTo(x, d.toInt()) },
+            Numeric2 { x, d -> if (x.isNaN() || d.isNaN()) Double.NaN else Builtins.roundTo(x, d.toInt()) },
     )
 
 private val numeric3Map: Map<String, Numeric3> =
